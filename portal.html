@@ -22,7 +22,13 @@
         max-width: 1320px;
         margin: 42px auto 24px;
         padding: 0 24px;
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 24px;
       }
+      .welcome-copy { min-width: 0; }
+      .welcome-kicker { display: block; margin-bottom: 10px; color: var(--a2m-blue); font-size: 11px; font-weight: 800; letter-spacing: 1.3px; text-transform: uppercase; }
       .hero h1 {
         font-size: 30px;
         margin: 0 0 8px;
@@ -32,14 +38,29 @@
         color: var(--a2m-muted);
         margin: 0;
       }
+      .welcome-date { margin-top: 12px !important; font-size: 12px; text-transform: capitalize; }
+      .welcome-status { display: flex; align-items: center; gap: 10px; flex: 0 0 auto; padding: 12px 16px; border: 1px solid var(--a2m-line); border-radius: 12px; background: #fff; color: var(--a2m-blue); box-shadow: var(--a2m-shadow); }
+      .welcome-status-icon { display: grid; width: 34px; height: 34px; place-items: center; border-radius: 10px; background: #e7f7f2; color: #126e5f; font-weight: 800; }
+      .welcome-status strong, .welcome-status small { display: block; }
+      .welcome-status small { margin-top: 3px; color: var(--a2m-muted); font-size: 11px; }
+      .modules-toolbar { max-width: 1320px; margin: 34px auto 12px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between; gap: 20px; }
+      .modules-heading h2 { margin: 0 0 4px; color: var(--a2m-deep); font-size: 18px; }
+      .modules-heading p { margin: 0; color: var(--a2m-muted); font-size: 12px; }
+      .module-search { display: flex; align-items: center; gap: 9px; width: min(100%, 350px); height: 44px; padding: 0 12px; border: 1px solid var(--a2m-line); border-radius: 10px; background: #fff; color: var(--a2m-muted); transition: border-color .18s, box-shadow .18s; }
+      .module-search:focus-within { border-color: var(--a2m-blue); box-shadow: 0 0 0 3px #1f3c6618; }
+      .module-search-icon { font-size: 19px; line-height: 1; }
+      .module-search input { width: 100%; min-width: 0; border: 0; outline: 0; background: transparent; color: var(--a2m-ink); font: inherit; }
+      .module-search input::placeholder { color: #929ba6; }
+      .module-search kbd { flex: 0 0 auto; padding: 2px 6px; border: 1px solid var(--a2m-line); border-radius: 5px; color: var(--a2m-muted); font-size: 11px; font-family: inherit; }
       .modules {
         max-width: 1320px;
-        margin: 24px auto;
+        margin: 0 auto 24px;
         padding: 0 24px;
         display: grid;
         grid-template-columns: repeat(2, minmax(0, 1fr));
         gap: 20px;
       }
+      .module[hidden] { display: none; }
       .module {
         display: block;
         background: #fff;
@@ -84,6 +105,7 @@
         color: var(--a2m-blue);
         font-weight: 700;
       }
+      .modules-empty { max-width: 1320px; margin: 20px auto 44px; padding: 20px 24px; color: var(--a2m-muted); text-align: center; }
       .foot {
         max-width: 1320px;
         margin: 30px auto;
@@ -101,7 +123,13 @@
         }
         .hero {
           margin-top: 28px;
+          align-items: flex-start;
+          flex-direction: column;
+          gap: 16px;
         }
+        .welcome-status { padding: 9px 12px; }
+        .modules-toolbar { align-items: stretch; flex-direction: column; gap: 12px; margin-top: 26px; padding: 0 16px; }
+        .module-search { width: 100%; }
         .modules {
           grid-template-columns: 1fr;
           padding: 0 16px;
@@ -132,15 +160,35 @@
         ><a href="./kpis-estoque.html">KPIs Estoque</a
         ><a href="./shelf-life.html">Shelf-Life</a
         ><a href="./tms.html">Operação TMS</a
+        ><a href="./despesas-operacionais.html">Despesas operacionais</a
         ><button type="button" data-signout>Sair</button>
       </nav>
     </header>
     <main>
       <section class="hero">
-        <h1>Portal de Operações</h1>
-        <p>Acesse os painéis operacionais A2M em um único ambiente.</p>
+        <div class="welcome-copy">
+          <span class="welcome-kicker">Portal logístico A2M</span>
+          <h1 id="welcomeTitle" aria-live="polite">Bem-vindo ao portal</h1>
+          <p id="welcomeMessage">Seus painéis de operação estão reunidos em um só lugar. Escolha um módulo para começar.</p>
+          <p class="welcome-date"><time id="welcomeDate"></time></p>
+        </div>
+        <aside class="welcome-status" aria-label="Status da sessão">
+          <span class="welcome-status-icon" aria-hidden="true">✓</span>
+          <span><strong>Acesso seguro</strong><small>Sessão autenticada</small></span>
+        </aside>
       </section>
-      <section class="modules">
+      <section class="modules-toolbar" aria-label="Ferramentas dos painéis">
+        <div class="modules-heading">
+          <h2>Painéis disponíveis</h2>
+          <p id="moduleCount" role="status" aria-live="polite">5 módulos disponíveis</p>
+        </div>
+        <label class="module-search">
+          <span class="module-search-icon" aria-hidden="true">⌕</span>
+          <input id="moduleSearch" type="search" placeholder="Buscar por painel ou assunto" aria-label="Buscar painel logístico" autocomplete="off" />
+          <kbd aria-hidden="true">/</kbd>
+        </label>
+      </section>
+      <section class="modules" id="moduleList" aria-label="Painéis logísticos">
         <a class="module" href="./conciliacao-estoque.html"
           ><span class="icon">✓</span>
           <h2>Conciliação de Estoque</h2>
@@ -173,7 +221,14 @@
           </p>
           <span class="open">Abrir módulo →</span></a
         >
+        <a class="module" href="./despesas-operacionais.html">
+          <span class="icon">R$</span>
+          <h2>Despesas operacionais</h2>
+          <p>Acompanhe custos, desvios e solicitações de autorização.</p>
+          <span class="open">Abrir módulo</span>
+        </a>
       </section>
+      <p class="modules-empty" id="modulesEmpty" role="status" hidden>Nenhum painel encontrado. Tente outro nome ou assunto.</p>
     </main>
     <footer class="foot">
       A2M Distribuidora · Portal interno de operações
@@ -181,5 +236,6 @@
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./assets/supabase-config.js"></script>
     <script src="./assets/auth.js"></script>
+    <script src="./assets/portal.js"></script>
   </body>
 </html>

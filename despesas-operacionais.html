@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR" class="auth-pending">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Despesas Operacionais | a2mLOG</title>
+  <link rel="stylesheet" href="./assets/sistema.css">
+  <style>
+    body{margin:0}
+    main{max-width:1320px;margin:32px auto;padding:0 24px}
+    h1,h2,h3{color:var(--a2m-deep,#1f3c66)}
+    h1,h2,p{margin:0 0 12px}
+    .toolbar,.actions,.metrics{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
+    .toolbar{justify-content:space-between;margin:20px 0}
+    .filter-bar{grid-template-columns:repeat(3,minmax(150px,1fr)) auto;align-items:end}
+    .filter-summary{color:#46596d;font-size:.9rem}
+    @media(max-width:720px){.filter-bar{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+    .metrics{align-items:stretch;margin-bottom:18px}
+    .metrics div,.panel{background:white;border:1px solid #dce3e9;border-radius:10px;padding:16px}
+    .metrics div{flex:1 1 145px}
+    .metrics strong{display:block;margin-top:8px;font-size:1.25rem;color:#1f3c66}
+    .panel{margin-bottom:16px}
+    .table-scroll{overflow:auto}
+    table{width:100%;border-collapse:collapse;text-align:left}
+    th,td{padding:12px;border-bottom:1px solid #dce3e9;vertical-align:top}
+    th{background:#f0f4fa}
+    button{font:inherit;color:#12355b;background:white;border:1px solid #7b91ac;border-radius:7px;padding:8px 12px;cursor:pointer}
+    button.primary{color:white;background:#1f3c66;border-color:#1f3c66}
+    button:disabled{opacity:.55;cursor:wait}
+    .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px}
+    .wide{grid-column:1/-1}
+    label{display:grid;gap:5px;font-weight:600}
+    input,select,textarea{min-width:0;width:100%;font:inherit;border:1px solid #8b9bb1;border-radius:6px;padding:8px;background:white}
+    input[type=checkbox]{width:auto;justify-self:start}
+    textarea{min-height:72px;resize:vertical}
+    dialog{width:min(780px,calc(100% - 24px));max-height:90vh;overflow:auto;border:1px solid #aab7c6;border-radius:12px;padding:22px}
+    dialog::backdrop{background:#11243b88}
+    [role=alert]{color:#ab2424}
+    #documento{display:none}
+    @media print{
+      @page{size:A4;margin:18mm}
+      body.imprimir > :not(#documento){display:none!important}
+      body.imprimir #documento{display:block!important;padding:0;background:white;color:#111}
+      #documento p{white-space:pre-wrap;overflow-wrap:anywhere}
+      #documento h2{margin-top:25px}
+    }
+  </style>
+</head>
+<body data-page="despesas-operacionais" data-auth="required">
+  <header class="system-bar">
+    <a href="./portal.html"><img class="brand-logo" src="./assets/a2m-logo-horizontal.svg" alt="A2M Distribuidora"></a>
+    <nav class="system-nav" aria-label="Navegação principal">
+      <a href="./portal.html">Visão geral</a>
+      <a href="./conciliacao-estoque.html">Conciliação</a>
+      <a href="./kpis-estoque.html">KPIs Estoque</a>
+      <a href="./shelf-life.html">Shelf-Life</a>
+      <a href="./tms.html">Operação TMS</a>
+      <a class="active" href="./despesas-operacionais.html" aria-current="page">Despesas operacionais</a>
+      <button type="button" data-signout>Sair</button>
+    </nav>
+  </header>
+  <main>
+    <h1>Despesas operacionais</h1>
+    <p>Acompanhe o custo do mês, os pedidos de autorização e as ações sobre desvios.</p>
+    <p id="notice" role="status">Validando acesso ao módulo.</p>
+    <section id="workspace" hidden>
+      <div class="toolbar">
+        <label>Competência <input id="period" type="month" min="2000-01" max="2099-12" required></label>
+        <div class="actions">
+          <button type="button" id="budget">Orçamento e plano do mês</button>
+          <button type="button" id="create" class="primary">Nova despesa</button>
+        </div>
+      </div>
+      <section class="panel" id="filters" aria-label="Filtros de despesas" hidden>
+        <div class="fields filter-bar">
+          <label>Unidade <select id="unit-filter"></select></label>
+          <label>Categoria <select id="category-filter"></select></label>
+          <label>Situação <select id="status-filter"></select></label>
+          <button type="button" id="clear-filters" disabled>Limpar filtros</button>
+        </div>
+        <p class="filter-summary" id="filter-summary"></p>
+      </section>
+      <div class="metrics" id="metrics" aria-live="polite"></div>
+      <section class="panel">
+        <h2>Lançamentos</h2>
+        <div class="table-scroll">
+          <table>
+            <thead><tr><th>Data / competência</th><th>Despesa</th><th>Unidade</th><th>Categoria</th><th>Valor</th><th>Desvio</th><th>Situação</th><th>Plano de ação</th><th>Ações</th></tr></thead>
+            <tbody id="expenses"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+  <dialog id="editor" aria-labelledby="editor-title">
+    <h2 id="editor-title"></h2>
+    <form id="editor-form">
+      <div id="fields" class="fields"></div>
+      <p id="error" role="alert"></p>
+      <div class="actions">
+        <button type="submit" class="primary">Salvar</button>
+        <button type="button" id="close">Fechar</button>
+      </div>
+    </form>
+  </dialog>
+  <article id="documento"></article>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <script src="./assets/supabase-config.js"></script>
+  <script src="./assets/auth.js"></script>
+  <script src="./assets/despesas-operacionais.js?v=2026-11-custos"></script>
+</body>
+</html>

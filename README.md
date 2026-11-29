@@ -10,6 +10,7 @@ Portal interno para reunir os painéis de operação com identidade visual consi
 - `kpis-estoque.html`: KPIs de estoque por produto, fabricante, giro, segmento e armazém.
 - `shelf-life.html`: acompanhamento de vencimentos e relatório de conferência por período.
 - `assets/sistema.css`: identidade visual compartilhada.
+- `assets/portal.js`: saudação personalizada e busca interativa dos painéis no portal.
 - `assets/PADRONAGEM - BRANCA.png`: padronagem A2M usada no cabeçalho, no login e nos cards de acesso da página inicial.
 - `assets/supabase-config.js`: URL e chave pública do projeto Supabase.
 - `supabase/schema.sql`: tabelas e políticas de acesso iniciais.
