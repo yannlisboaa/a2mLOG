@@ -6,7 +6,27 @@ O módulo **Despesas operacionais** aparece na tela inicial e no menu dos painé
 
 Selecione a competência e combine os filtros de centro de custo, categoria, tipo e situação. A lista, os cards e o consolidado são atualizados juntos. A tabela consolidada mostra o volume de lançamentos e os valores pendentes, autorizados e realizados para cada combinação de centro de custo e categoria. Limpe os filtros para voltar aos totais mensais e ao orçamento geral.
 
-No recorte, o previsto e o desvio consideram as linhas realizadas ou sem realização que têm valor previsto. O card de custo realizado inclui todas as despesas realizadas do recorte, inclusive as que não têm previsão cadastrada.
+No recorte, o previsto e o desvio consideram as linhas realizadas ou sem realização que têm valor previsto. O card de custo realizado inclui todas as despesas realizadas do recorte, inclusive as que não têm previsão cadastrada. Alterne entre **Tabela** e **Dashboard** mantendo os mesmos filtros.
+
+## Orçamento da competência
+
+Cadastre o valor aprovado em **Orçamento e plano do mês**. O painel recalcula o consumo, o saldo disponível e o saldo após autorizações a cada lançamento, edição ou mudança de situação. O saldo disponível é o orçamento aprovado menos o custo realizado. O saldo após autorizações também desconta os valores autorizados a realizar. Planejamentos em validação e solicitações pendentes aparecem em indicadores próprios. Os filtros detalham o recorte e os saldos continuam mostrando a competência inteira.
+
+## Planejamento semanal
+
+1. Selecione uma data de referência para abrir a semana de segunda a domingo, inclusive quando ela atravessar duas competências.
+2. Em **Planejar despesa**, registre a data prevista, o centro de custo, a categoria, a descrição, o destino quando aplicável, o responsável e o valor previsto.
+3. Revise o lançamento na tabela semanal. Use **Validar e autorizar** para comprometer o valor previsto ou **Recusar** para encerrar o planejamento.
+4. Use **Registrar execução** para informar a data e o custo efetivos no próprio registro. Se o custo ultrapassar o previsto, informe a justificativa. Uma execução em outra competência consome o orçamento da data efetiva e aparece na semana da programação original.
+5. Use **Cancelar** com justificativa para liberar o valor de uma despesa autorizada que deixou de ser necessária.
+
+## Relatórios
+
+- **Exportar relatório PDF** inclui o orçamento da competência, o consolidado e os lançamentos dos filtros ativos.
+- **Exportar semana em PDF** inclui os totais e a programação da semana selecionada, com situação, destino, responsável e valores.
+- **Gerar solicitação** mantém o documento individual de autorização das solicitações avulsas.
+
+Escolha **Salvar como PDF** na janela de impressão do navegador.
 
 ## Ativação
 
@@ -16,7 +36,9 @@ No recorte, o previsto e o desvio consideram as linhas realizadas ou sem realiza
 
 A origem do histórico é a aba de custos da operação de Belém. Cada linha traz a competência e a referência às células de origem. Custos com salários e benefícios foram consolidados. As linhas com valor planejado positivo e realizado igual a zero aparecem como **Sem realização**. O painel soma apenas as linhas com situação **Realizada**.
 
-Em um portal já ativo, reaplique apenas `supabase/despesas-operacionais.sql` para habilitar os dois tipos de lançamento e o registro de correções.
+Em um portal já ativo, aplique `supabase/despesas-operacionais.sql` antes de publicar os arquivos atualizados. A migração é repetível e preserva os lançamentos e orçamentos existentes. A carga histórica só é necessária quando esses dados ainda precisam ser importados.
+
+Valide primeiro em ambiente de teste com uma conta administradora. Cadastre um orçamento, planeje um item, autorize, execute com data e valor efetivos e confira o saldo. Teste também a recusa ou o cancelamento, os relatórios em PDF e o bloqueio de acesso de uma conta sem perfil administrador antes de liberar o fluxo para a operação.
 
 ## A partir de dezembro de 2026
 

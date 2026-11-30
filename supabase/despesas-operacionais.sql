@@ -32,23 +32,42 @@ create table if not exists public.operational_expenses (
 alter table public.operational_expenses
   add column if not exists entry_type text not null default 'request'
     check (entry_type in ('request', 'direct')),
-  add column if not exists revision_reason text;
+  add column if not exists revision_reason text,
+  add column if not exists planned_on date,
+  add column if not exists planned_destination text,
+  add column if not exists planned_owner text;
 
 alter table public.operational_expenses
   drop constraint if exists operational_expenses_amount_check,
   drop constraint if exists operational_expenses_status_check,
-  drop constraint if exists operational_expenses_historical_zero_check;
+  drop constraint if exists operational_expenses_historical_zero_check,
+  drop constraint if exists operational_expenses_entry_type_check,
+  drop constraint if exists operational_expenses_weekly_fields_check;
 
 alter table public.operational_expenses
   add constraint operational_expenses_amount_check check (amount > 0
     or (amount = 0 and source_key is not null and status = 'sem_realizacao')),
   add constraint operational_expenses_status_check
-    check (status in ('pendente', 'autorizada', 'recusada', 'realizada', 'sem_realizacao')),
+    check (status in ('planejada', 'pendente', 'autorizada', 'recusada', 'cancelada', 'realizada', 'sem_realizacao')),
+  add constraint operational_expenses_entry_type_check
+    check (entry_type in ('request', 'direct', 'weekly')),
+  add constraint operational_expenses_weekly_fields_check check (
+    (entry_type = 'weekly' and source_key is null and planned_on is not null
+      and expected_amount > 0 and expected_amount is not null
+      and length(coalesce(btrim(planned_owner), '')) between 1 and 100
+      and length(coalesce(btrim(planned_destination), '')) <= 100
+      and (status in ('planejada', 'autorizada', 'recusada', 'cancelada', 'realizada'))
+      and (status = 'realizada' or incurred_on = planned_on))
+    or (entry_type <> 'weekly' and planned_on is null and planned_owner is null
+      and planned_destination is null and status not in ('planejada', 'cancelada'))
+  ),
   add constraint operational_expenses_historical_zero_check check (status <> 'sem_realizacao'
     or (amount = 0 and expected_amount is not null and expected_amount > 0 and source_key is not null));
 
 create index if not exists operational_expenses_period_idx
   on public.operational_expenses (incurred_on, id);
+create index if not exists operational_expenses_week_idx
+  on public.operational_expenses (planned_on, id) where planned_on is not null;
 
 create table if not exists public.operational_expense_revisions (
   id bigint generated always as identity primary key,
@@ -85,12 +104,17 @@ create or replace function public.track_operational_expense()
 returns trigger language plpgsql security definer set search_path = '' as $$
 declare
   material_change boolean;
+  weekly_execution boolean := false;
   requires_revision boolean := false;
   reason text := nullif(btrim(new.revision_reason), '');
 begin
   if tg_op = 'INSERT' then
     if new.entry_type = 'direct' then
       new.status := 'realizada';
+    elsif new.entry_type = 'weekly' then
+      new.status := 'planejada';
+      new.incurred_on := new.planned_on;
+      new.amount := new.expected_amount;
     elsif auth.uid() is not null and new.status <> 'pendente' then
       raise exception 'Cadastre a solicitação como pendente antes de registrar a decisão.';
     end if;
@@ -98,34 +122,60 @@ begin
     if old.entry_type is distinct from new.entry_type then
       raise exception 'O tipo de lançamento não pode ser alterado.';
     end if;
+    if old.entry_type = 'weekly' then
+      if old.status = 'planejada' then
+        new.incurred_on := new.planned_on;
+        new.amount := new.expected_amount;
+      elsif (old.planned_on, old.planned_destination, old.planned_owner, old.expected_amount)
+        is distinct from (new.planned_on, new.planned_destination, new.planned_owner, new.expected_amount) then
+        raise exception 'O planejamento validado ou recusado fica registrado com os dados da decisão.';
+      end if;
+      weekly_execution := old.status = 'autorizada' and new.status = 'realizada';
+      if weekly_execution and (old.unit, old.category, old.description) is distinct from
+        (new.unit, new.category, new.description) then
+        raise exception 'Mantenha o centro de custo, a categoria e a descrição na execução do planejamento.';
+      end if;
+    end if;
     material_change :=
       (old.incurred_on, old.unit, old.category, old.description, old.supplier,
-       old.reference, old.amount, old.expected_amount)
+       old.reference, old.amount, old.expected_amount, old.planned_on, old.planned_destination, old.planned_owner)
       is distinct from
       (new.incurred_on, new.unit, new.category, new.description, new.supplier,
-       new.reference, new.amount, new.expected_amount);
+       new.reference, new.amount, new.expected_amount, new.planned_on, new.planned_destination, new.planned_owner);
 
-    if material_change and old.status <> new.status then
+    if material_change and old.status <> new.status and not weekly_execution then
       raise exception 'Salve a edição antes de registrar uma mudança de situação.';
     end if;
     if old.status <> new.status and not (
-      (old.status = 'pendente' and new.status in ('autorizada', 'recusada'))
+      (old.status in ('planejada', 'pendente') and new.status in ('autorizada', 'recusada'))
       or (old.status = 'autorizada' and new.status = 'realizada')
+      or (old.entry_type = 'weekly' and old.status = 'autorizada' and new.status = 'cancelada')
     ) then
       raise exception 'Mudança de situação inválida.';
     end if;
-    if material_change and old.status <> 'pendente' then
+    if weekly_execution then
+      requires_revision := true;
+      reason := 'Execução de despesa do planejamento semanal.';
+    elsif new.status = 'cancelada' and old.status <> 'cancelada' then
+      requires_revision := true;
+      if reason is null or length(reason) > 1000 then
+        raise exception 'Informe o motivo do cancelamento com até 1.000 caracteres.';
+      end if;
+    elsif material_change and old.status not in ('pendente', 'planejada') then
       requires_revision := true;
       if reason is null or length(reason) > 1000 then
         raise exception 'Informe o motivo da correção com até 1.000 caracteres.';
       end if;
       if old.status = 'autorizada' then
+        if old.entry_type = 'weekly' then
+          raise exception 'Registre a execução para informar o valor e a data efetivos.';
+        end if;
         new.status := 'pendente';
         new.decided_at := null;
         new.decided_by := null;
       end if;
     end if;
-    if old.status = 'pendente' and new.status in ('autorizada', 'recusada') then
+    if old.status in ('planejada', 'pendente') and new.status in ('autorizada', 'recusada') then
       new.decided_at := now();
       new.decided_by := auth.uid();
     end if;
@@ -171,14 +221,17 @@ create policy "admin controls operational budgets" on public.operational_expense
 revoke all on public.operational_expenses, public.operational_expense_budgets from public, anon, authenticated;
 grant select on public.operational_expenses, public.operational_expense_budgets to authenticated;
 grant insert (incurred_on, unit, category, description, supplier, reference, amount,
-  expected_amount, justification, action_plan, action_owner, action_due, action_done, entry_type)
+  expected_amount, justification, action_plan, action_owner, action_due, action_done, entry_type,
+  planned_on, planned_owner, planned_destination)
   on public.operational_expenses to authenticated;
 grant update (incurred_on, unit, category, description, supplier, reference, amount,
-  expected_amount, justification, action_plan, action_owner, action_due, action_done, status, revision_reason)
+  expected_amount, justification, action_plan, action_owner, action_due, action_done, status, revision_reason,
+  planned_on, planned_owner, planned_destination)
   on public.operational_expenses to authenticated;
 grant insert (period, amount, justification, action_plan, action_owner, action_due, action_done)
   on public.operational_expense_budgets to authenticated;
 grant update (amount, justification, action_plan, action_owner, action_due, action_done)
   on public.operational_expense_budgets to authenticated;
 
+notify pgrst, 'reload schema';
 commit;

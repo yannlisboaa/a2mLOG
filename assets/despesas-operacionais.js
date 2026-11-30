@@ -4,17 +4,20 @@
   const { setStatus, canPublish } = window.A2M_FEEDBACK;
   const expenseTable = "operational_expenses";
   const budgetTable = "operational_expense_budgets";
-  const statuses = { pendente: "Pendente", autorizada: "Autorizada", recusada: "Recusada",
+  const statuses = { planejada: "A validar", pendente: "Pendente", autorizada: "Autorizada", recusada: "Recusada", cancelada: "Cancelada",
     realizada: "Realizada", sem_realizacao: "Sem realização" };
-  const types = { request: "Solicitação avulsa", direct: "Despesa direta", historical: "Carga histórica" };
+  const types = { weekly: "Planejamento semanal", request: "Solicitação avulsa", direct: "Despesa direta", historical: "Carga histórica" };
   const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const money = cents => currency.format(cents / 100);
   const cents = value => Math.round(Number(value) * 100);
   const date = value => value ? value.split("-").reverse().join("/") : "—";
+  const monthLabel = value => value.split("-").reverse().join("/");
+  const percentage = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
   const localDate = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Fortaleza", year: "numeric", month: "2-digit", day: "2-digit"
   }).format(new Date());
   const period = get("period");
+  const weekDate = get("week-date");
   const editor = get("editor");
   const form = get("editor-form");
   const fieldBox = get("fields");
@@ -40,7 +43,21 @@
     ["amount", "Valor da despesa (R$)", "number", true],
     ["expected_amount", "Valor previsto para a despesa (R$)", "number"]
   ];
+  const planFields = [
+    ["planned_on", "Data prevista", "date", true],
+    ...expenseFields.slice(1, 4),
+    ["planned_destination", "Destino / filial"],
+    ["planned_owner", "Responsável pela movimentação", "text", true],
+    ["expected_amount", "Valor previsto (R$)", "number", true]
+  ];
+  const executionFields = [expenseFields[0], expenseFields[4], expenseFields[5], expenseFields[6]];
   let rows = [];
+  let weekRows = [];
+  let week = null;
+  let visibleRows = [];
+  let view = "table";
+  let monthReady = false;
+  let weekRequest = 0;
   const labels = {};
   let budget = null;
   let editing = null;
@@ -70,6 +87,25 @@
     return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
   }
 
+  function weekBounds(value) {
+    const first = new Date(value + "T00:00:00Z");
+    first.setUTCDate(first.getUTCDate() - (first.getUTCDay() + 6) % 7);
+    const last = new Date(first);
+    last.setUTCDate(last.getUTCDate() + 6);
+    return { start: first.toISOString().slice(0, 10), end: last.toISOString().slice(0, 10) };
+  }
+
+  async function readExpenses(buildQuery, sortColumn, ascending) {
+    const items = [];
+    for (let offset = 0; ; offset += 500) {
+      const query = buildQuery(client.from(expenseTable).select("*"));
+      const { data, error } = await query.order(sortColumn, { ascending }).order("id").range(offset, offset + 499);
+      if (error) throw error;
+      items.push(...data);
+      if (data.length < 500) return items.map(row => ({ ...row, type: row.source_key ? "historical" : row.entry_type }));
+    }
+  }
+
   function renderFilters() {
     for (const key of classification) {
       labels[key] = new Map();
@@ -89,23 +125,48 @@
   }
 
   function renderView() {
+    if (!monthReady) return;
     const activeFilters = filters.map(key => [key, get(key + "-filter").value])
       .filter(([, value]) => value);
     const visible = rows.filter(row => activeFilters.every(([key, value]) =>
       (labels[key] ? groupKey(row[key]) : row[key]) === value));
     const filtered = activeFilters.length > 0;
+    visibleRows = visible;
     get("clear-filters").disabled = !filtered;
     const count = visible.length === 1 ? "1 lançamento" : visible.length + " lançamentos";
     get("filter-summary").textContent = filtered
       ? count + " no recorte. O desvio compara as linhas realizadas ou sem realização que têm valor previsto."
-      : count + " na competência. Os cards mostram o mês completo.";
+      : count + " na competência.";
     renderMetrics(visible, filtered);
     renderGroups(visible);
     renderRows(visible);
+    renderDashboard(visible);
+    applyView();
+  }
+
+  function applyView() {
+    const showDashboard = view === "dashboard";
+    get("view-table").setAttribute("aria-pressed", String(!showDashboard));
+    get("view-dashboard").setAttribute("aria-pressed", String(showDashboard));
+    get("dashboard").hidden = !monthReady || !showDashboard;
+    for (const id of ["expense-list", "cost-summary"]) get(id).hidden = !monthReady || showDashboard;
   }
 
   function totalByStatus(items, status) {
     return items.reduce((sum, row) => sum + (row.status === status ? cents(row.amount) : 0), 0);
+  }
+
+  function groupedExpenses(visible) {
+    const groups = new Map();
+    for (const row of visible) {
+      const unit = labels.unit.get(groupKey(row.unit));
+      const category = labels.category.get(groupKey(row.category));
+      const key = JSON.stringify([unit, category]);
+      if (!groups.has(key)) groups.set(key, { unit, category, rows: [] });
+      groups.get(key).rows.push(row);
+    }
+    return [...groups.values()].sort((a, b) =>
+      a.unit.localeCompare(b.unit, "pt-BR") || a.category.localeCompare(b.category, "pt-BR"));
   }
 
   function renderGroups(visible) {
@@ -117,24 +178,13 @@
       node("td", "Nenhum valor para agrupar no recorte.", node("tr", null, body)).colSpan = 6;
       return;
     }
-
-    const groups = new Map();
-    for (const row of visible) {
-      const unit = labels.unit.get(groupKey(row.unit));
-      const category = labels.category.get(groupKey(row.category));
-      const key = JSON.stringify([unit, category]);
-      if (!groups.has(key)) groups.set(key, { unit, category, rows: [] });
-      groups.get(key).rows.push(row);
-    }
-    const ordered = [...groups.values()].sort((a, b) =>
-      a.unit.localeCompare(b.unit, "pt-BR") || a.category.localeCompare(b.category, "pt-BR"));
     const addTotals = (tr, items) => {
       node("td", items.length.toLocaleString("pt-BR"), tr).className = "num";
       for (const status of summaryStatuses) {
         node("td", money(totalByStatus(items, status)), tr).className = "num";
       }
     };
-    for (const group of ordered) {
+    for (const group of groupedExpenses(visible)) {
       const tr = node("tr", null, body);
       node("td", group.unit, tr);
       node("td", group.category, tr);
@@ -147,31 +197,100 @@
     addTotals(total, visible);
   }
 
+  function monthlyBudget() {
+    const approved = budget ? cents(budget.amount) : null;
+    const actual = totalByStatus(rows, "realizada");
+    const committed = totalByStatus(rows, "autorizada");
+    const balance = approved === null ? null : approved - actual;
+    return { approved, actual, committed, balance };
+  }
+
+  function budgetCards() {
+    const { approved, actual, committed, balance } = monthlyBudget();
+    return [
+      ["Orçamento aprovado", approved === null ? "Sem orçamento" : money(approved)],
+      ["Consumido no mês", money(actual)],
+      ["Autorizado a realizar", money(committed)],
+      ["Saldo disponível", balance === null ? "—" : money(balance)],
+      ["Saldo após autorizações", balance === null ? "—" : money(balance - committed)]
+    ];
+  }
+
+  function renderBudget() {
+    const target = get("budget-metrics");
+    target.replaceChildren();
+    for (const [label, value] of budgetCards()) node("strong", value, node("div", label, target));
+    const { approved, actual, balance } = monthlyBudget();
+    const progress = get("budget-progress");
+    const usage = get("budget-usage");
+    progress.hidden = !(approved > 0);
+    progress.value = approved > 0 ? Math.min(100, actual * 100 / approved) : 0;
+    const percent = approved > 0 ? percentage.format(actual * 100 / approved) + "% do orçamento consumido." : "";
+    const alert = balance < 0 ? " Custo realizado acima do orçamento."
+      + (budget.justification ? "" : " Registre a justificativa.") : "";
+    usage.textContent = (percent + alert).trim();
+    usage.classList.toggle("budget-alert", balance < 0);
+    usage.hidden = !usage.textContent;
+  }
+
   function renderMetrics(visible, filtered) {
     const metrics = get("metrics");
     metrics.replaceChildren();
     const actual = totalByStatus(visible, "realizada");
     const comparable = filtered ? visible.filter(row => row.expected_amount != null &&
       (row.status === "realizada" || row.status === "sem_realizacao")) : [];
-    const planned = filtered
-      ? (comparable.length ? comparable.reduce((sum, row) => sum + cents(row.expected_amount), 0) : null)
-      : (budget ? cents(budget.amount) : null);
-    const comparableActual = filtered ? totalByStatus(comparable, "realizada") : actual;
+    const planned = comparable.length ? comparable.reduce((sum, row) => sum + cents(row.expected_amount), 0) : null;
+    const comparableActual = totalByStatus(comparable, "realizada");
     const items = [
-      [filtered ? "Previsto no recorte" : "Orçamento mensal", planned === null
-        ? (filtered ? "Sem previsão comparável" : "Sem orçamento") : money(planned)],
-      ["Custo realizado", money(actual)],
-      [filtered ? "Desvio no recorte" : "Desvio do mês", planned === null ? "—" : money(comparableActual - planned)],
-      ["Aguardando autorização", money(totalByStatus(visible, "pendente"))],
-      ["Autorizado a realizar", money(totalByStatus(visible, "autorizada"))]
+      ["Planejado a validar", money(totalByStatus(visible, "planejada"))],
+      ["Aguardando autorização", money(totalByStatus(visible, "pendente"))]
     ];
+    if (filtered) items.push(
+      ["Previsto comparável no recorte", planned === null ? "—" : money(planned)],
+      ["Realizado no recorte", money(actual)],
+      ["Desvio no recorte", planned === null ? "—" : money(comparableActual - planned)],
+      ["Autorizado no recorte", money(totalByStatus(visible, "autorizada"))]
+    );
     for (const [label, value] of items) node("strong", value, node("div", label, metrics));
-    if (!filtered && planned !== null && actual > planned && !budget.justification) {
-      node("div", "Desvio mensal acima do orçamento. Registre a justificativa.", metrics);
-    }
     if (!filtered && budget?.action_plan) {
       const status = budget.action_done ? "Concluído" : budget.action_due < localDate ? "Em atraso" : "Em aberto";
       node("strong", status, node("div", "Plano de ação do mês", metrics));
+    }
+  }
+
+  function renderDashboard(visible) {
+    const target = get("charts");
+    target.replaceChildren();
+    const chart = (title, items, actual = false) => {
+      const panel = node("section", null, target);
+      node("h3", title, panel);
+      const max = items.reduce((largest, [, amount]) => Math.max(largest, amount), 1);
+      for (const [label, amount] of items) {
+        const line = node("div", null, panel);
+        line.className = "chart-row";
+        const caption = node("div", null, line);
+        caption.className = "chart-label";
+        node("span", label, caption);
+        node("strong", money(amount), caption);
+        const track = node("span", null, line);
+        track.className = "chart-track";
+        track.setAttribute("aria-hidden", "true");
+        const bar = node("span", null, track);
+        bar.className = actual ? "chart-fill actual" : "chart-fill";
+        bar.style.width = (amount * 100 / max) + "%";
+      }
+      if (!items.length) node("p", "Sem despesas realizadas no recorte.", panel);
+    };
+    chart("Valores por situação", ["planejada", ...summaryStatuses].map(status =>
+      [statuses[status], totalByStatus(visible, status)]));
+    for (const [key, title] of [["category", "Realizado por categoria"], ["unit", "Realizado por centro de custo"]]) {
+      const totals = new Map();
+      for (const row of visible) {
+        if (row.status !== "realizada") continue;
+        const label = labels[key].get(groupKey(row[key]));
+        totals.set(label, (totals.get(label) ?? 0) + cents(row.amount));
+      }
+      chart(title, [...totals].sort((a, b) => b[1] - a[1]), true);
     }
   }
 
@@ -189,6 +308,10 @@
       for (const value of values) node("td", value, tr);
       const actions = node("div", null, node("td", null, tr));
       actions.className = "actions";
+      if (row.type === "weekly") {
+        renderPlanActions(actions, row);
+        continue;
+      }
       button(actions, "Editar", () => openEditor("expense", row));
       if (row.status === "pendente") {
         button(actions, "Gerar solicitação", () => printRequest(row));
@@ -200,13 +323,92 @@
     if (!visible.length) node("td", "Nenhum lançamento para os filtros selecionados.", node("tr", null, target)).colSpan = 10;
   }
 
+  function renderPlanActions(actions, row) {
+    if (row.status === "planejada") {
+      button(actions, "Editar", () => openEditor("plan", row));
+      button(actions, "Validar e autorizar", () => advance(row, "autorizada"));
+      button(actions, "Recusar", () => advance(row, "recusada"));
+    }
+    if (row.status === "autorizada") {
+      button(actions, "Registrar execução", () => openEditor("execution", row));
+      button(actions, "Cancelar", () => openEditor("cancel", row));
+    }
+    if (row.status === "realizada") button(actions, "Editar execução", () => openEditor("expense", row));
+  }
+
+  function weeklyCards() {
+    const active = weekRows.filter(row => row.status !== "recusada" && row.status !== "cancelada");
+    const pending = active.filter(row => row.status === "planejada");
+    const planned = active.reduce((sum, row) => sum + cents(row.expected_amount), 0);
+    return [
+      ["A validar", String(pending.length)],
+      ["Previsão da semana", money(planned)],
+      ["Autorizado a realizar", money(totalByStatus(active, "autorizada"))],
+      ["Realizado das despesas planejadas", money(totalByStatus(active, "realizada"))]
+    ];
+  }
+
+  function weeklyValues(row) {
+    return [
+      date(row.planned_on), row.description, row.unit + " / " + row.category,
+      row.planned_destination || "—", row.planned_owner, money(cents(row.expected_amount)),
+      row.status === "realizada" ? money(cents(row.amount)) + " · " + date(row.incurred_on) : "—",
+      statuses[row.status]
+    ];
+  }
+
+  async function loadWeek() {
+    const token = ++weekRequest;
+    const feedback = get("week-notice");
+    get("week-content").hidden = true;
+    for (const id of ["export-week", "create-plan"]) get(id).disabled = true;
+    if (!weekDate.value || !weekDate.checkValidity()) {
+      setStatus(feedback, "Selecione uma data válida para consultar a semana.");
+      return;
+    }
+    const bounds = weekBounds(weekDate.value);
+    const label = date(bounds.start) + " a " + date(bounds.end);
+    setStatus(feedback, "Consultando planejamento semanal.", "busy");
+    try {
+      const items = await readExpenses(query => query.gte("planned_on", bounds.start).lte("planned_on", bounds.end),
+        "planned_on", true);
+      if (token !== weekRequest) return;
+      weekRows = items;
+      week = bounds;
+      const target = get("week-rows");
+      target.replaceChildren();
+      const metrics = get("week-metrics");
+      metrics.replaceChildren();
+      for (const [title, value] of weeklyCards()) node("span", title + " · " + value, metrics);
+      for (const row of weekRows) {
+        const tr = node("tr", null, target);
+        for (const value of weeklyValues(row)) node("td", value, tr);
+        const actions = node("div", null, node("td", null, tr));
+        actions.className = "actions";
+        renderPlanActions(actions, row);
+      }
+      if (!items.length) node("td", "Nenhuma despesa planejada nesta semana.", node("tr", null, target)).colSpan = 9;
+      get("week-content").hidden = false;
+      for (const id of ["export-week", "create-plan"]) get(id).disabled = false;
+      setStatus(feedback, "Semana de " + label + ".", "success");
+    } catch (error) {
+      if (token !== weekRequest) return;
+      const detail = String(error.message).includes("planned_on")
+        ? "Atualize supabase/despesas-operacionais.sql para habilitar o planejamento semanal."
+        : "Não foi possível carregar a semana. Selecione a data novamente para tentar.";
+      setStatus(feedback, detail, "error");
+    }
+  }
+
   async function load(message = "") {
     const token = ++request;
     const month = period.value;
     const first = month + "-01";
-    const panels = ["expense-list", "cost-summary", "filters"];
+    const panels = ["filters", "month-budget", "view-controls"];
     const actions = ["budget", "create", "create-request"];
     for (const id of panels) get(id).hidden = true;
+    monthReady = false;
+    applyView();
     get("metrics").replaceChildren();
     for (const id of actions) get(id).disabled = true;
     if (!month || !period.checkValidity()) {
@@ -215,23 +417,19 @@
     }
     showNotice("Consultando despesas e orçamento no banco de dados…", "busy");
     try {
-      const items = [];
       const budgetQuery = client.from(budgetTable).select("*").eq("period", first).maybeSingle();
-      for (let offset = 0; ; offset += 500) {
-        const batch = await client.from(expenseTable).select("*")
-          .not("entry_type", "is", null).gte("incurred_on", first).lt("incurred_on", nextMonth(month))
-          .order("incurred_on", { ascending: false }).order("id").range(offset, offset + 499);
-        if (token !== request) return;
-        if (batch.error) throw batch.error;
-        items.push(...batch.data);
-        if (batch.data.length < 500) break;
-      }
-      const result = await budgetQuery;
+      const [items, result] = await Promise.all([
+        readExpenses(query => query.not("entry_type", "is", null).gte("incurred_on", first)
+          .lt("incurred_on", nextMonth(month)), "incurred_on", false),
+        budgetQuery
+      ]);
       if (token !== request) return;
       if (result.error) throw result.error;
-      rows = items.map(row => ({ ...row, type: row.source_key ? "historical" : row.entry_type }));
+      rows = items;
       budget = result.data;
+      monthReady = true;
       renderFilters();
+      renderBudget();
       renderView();
       for (const id of actions) get(id).disabled = false;
       for (const id of panels) get(id).hidden = false;
@@ -250,31 +448,45 @@
     const decided = kind === "expense" && row && row.status !== "pendente";
     editing = { kind, row, entryType, month: period.value };
     get("editor-title").textContent = kind === "budget" ? "Orçamento e plano do mês"
+      : kind === "plan" ? (row ? "Editar planejamento" : "Planejar despesa")
+      : kind === "execution" ? "Registrar execução da despesa"
+      : kind === "cancel" ? "Cancelar despesa autorizada"
       : row ? "Editar lançamento" : entryType === "direct" ? "Registrar despesa realizada" : "Nova solicitação avulsa";
     const hint = get("editor-hint");
-    hint.hidden = !decided;
-    hint.textContent = row?.status === "autorizada"
+    hint.hidden = !decided && !["execution", "cancel"].includes(kind);
+    hint.textContent = ["execution", "cancel"].includes(kind)
+      ? row.description + " · Previsto " + money(cents(row.expected_amount)) + " para " + date(row.planned_on) + "."
+      : row?.status === "autorizada"
       ? "Ao corrigir os dados do lançamento, informe o motivo. A solicitação voltará para autorização."
       : "Ao corrigir os dados do lançamento, informe o motivo para registrar a alteração.";
     fieldBox.replaceChildren();
     get("error").textContent = "";
-    const fields = kind === "budget" ? [["amount", "Orçamento mensal (R$)", "number", true]] : expenseFields;
-    for (const [key, label, type = "text", required = false] of [...fields, ...actionFields]) {
+    const fields = {
+      budget: [["amount", "Orçamento mensal (R$)", "number", true]],
+      plan: planFields,
+      execution: executionFields,
+      cancel: [["revision_reason", "Motivo do cancelamento", "textarea", true]],
+      expense: expenseFields
+    }[kind];
+    const editorFields = ["plan", "cancel"].includes(kind) ? fields : [...fields, ...actionFields];
+    for (const [key, label, type = "text", required = false] of editorFields) {
       const group = node("label", key === "incurred_on" && row?.source_key ? "Início da competência histórica" : label, fieldBox);
       const input = node(type === "textarea" ? "textarea" : "input", null, group);
       if (type === "textarea") group.className = "wide";
       else input.type = type;
       input.name = key;
       input.required = required;
-      if (key === "incurred_on") {
-        input.min = "2000-01-01";
-        input.max = "2099-12-31";
+      if (key === "incurred_on" || key === "planned_on") {
+        input.min = key === "planned_on" ? weekBounds(row?.planned_on || weekDate.value).start : "2000-01-01";
+        input.max = key === "planned_on" ? weekBounds(row?.planned_on || weekDate.value).end : "2099-12-31";
       }
       if (type === "number") {
         input.step = "0.01";
-        input.min = kind === "expense" && key === "amount" ? "0.01" : "0";
+        input.min = kind === "plan" || (key === "amount" && kind !== "budget") ? "0.01" : "0";
         input.max = "999999999999.99";
       }
+      if (row?.type === "weekly" && kind === "expense" && key === "expected_amount") input.readOnly = true;
+      if (key === "planned_destination" || key === "planned_owner") input.maxLength = 100;
       if (row?.status === "sem_realizacao" && kind === "expense") {
         if (key === "amount") {
           input.min = "0";
@@ -287,17 +499,20 @@
         }
       }
       if (key === "description") input.maxLength = 2000;
+      if (key === "revision_reason") input.maxLength = 1000;
       if (classification.includes(key)) {
         input.maxLength = 100;
         const list = node("datalist", null, group);
         list.id = "existing-" + key;
         input.setAttribute("list", list.id);
-        for (const label of labels[key].values()) {
+        for (const label of labels[key]?.values() ?? []) {
           node("option", null, list).value = label;
         }
       }
       if (type === "checkbox") input.checked = Boolean(row?.[key]);
-      else input.value = row?.[key] ?? (key === "incurred_on" ? (localDate.startsWith(editing.month) ? localDate : editing.month + "-01") : "");
+      else if (kind === "execution" && key === "incurred_on") input.value = localDate;
+      else input.value = row?.[key] ?? (key === "planned_on" ? weekDate.value
+        : key === "incurred_on" ? (localDate.startsWith(editing.month) ? localDate : editing.month + "-01") : "");
     }
     if (decided) {
       const group = node("label", "Motivo da correção", fieldBox);
@@ -317,7 +532,7 @@
     if (busy) return;
     const { kind, row, entryType, month } = editing;
     const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim() || null]));
-    values.action_done = Boolean(values.action_done);
+    if (!["plan", "cancel"].includes(kind)) values.action_done = Boolean(values.action_done);
     if (values.action_plan && (!values.action_owner || !values.action_due)) {
       get("error").textContent = "Informe responsável e prazo para o plano de ação.";
       return;
@@ -356,6 +571,18 @@
         if (!materialChanges.length) delete values.revision_reason;
       }
     }
+    if (kind === "plan" && (!values.planned_on || !values.unit || !values.category || !values.description || !values.planned_owner)) {
+      get("error").textContent = "Preencha a data, o centro de custo, a categoria, a descrição e o responsável.";
+      return;
+    }
+    if (kind === "execution" && cents(values.amount) > cents(row.expected_amount) && !values.justification) {
+      get("error").textContent = "Justifique o valor realizado acima do previsto.";
+      return;
+    }
+    if (kind === "cancel" && !values.revision_reason) {
+      get("error").textContent = "Informe o motivo do cancelamento.";
+      return;
+    }
     if (kind === "budget" && totalByStatus(rows, "realizada") > cents(values.amount) && !values.justification) {
       get("error").textContent = "Justifique o custo realizado acima do orçamento do mês.";
       return;
@@ -370,7 +597,12 @@
       if (kind === "budget" && row) query = client.from(budgetTable).update(values)
         .eq("period", row.period).eq("updated_at", row.updated_at);
       else if (kind === "budget") query = client.from(budgetTable).insert({ ...values, period: month + "-01" });
+      else if (kind === "execution") query = client.from(expenseTable).update({ ...values, status: "realizada" })
+        .eq("id", row.id).eq("updated_at", row.updated_at);
+      else if (kind === "cancel") query = client.from(expenseTable).update({ ...values, status: "cancelada" })
+        .eq("id", row.id).eq("updated_at", row.updated_at);
       else if (row) query = client.from(expenseTable).update(values).eq("id", row.id).eq("updated_at", row.updated_at);
+      else if (kind === "plan") query = client.from(expenseTable).insert({ ...values, entry_type: "weekly" });
       else query = client.from(expenseTable).insert({ ...values, entry_type: entryType });
       const { data, error } = await query.select().maybeSingle();
       if (error) throw error;
@@ -379,13 +611,13 @@
       let message = row?.status === "autorizada" && data.status === "pendente"
         ? "Correção salva. A solicitação voltou para autorização."
         : "Registro salvo com sucesso.";
-      if (kind === "expense" && data.incurred_on.slice(0, 7) !== period.value) {
+      if (["expense", "execution"].includes(kind) && data.incurred_on.slice(0, 7) !== period.value) {
         const destination = data.incurred_on.slice(0, 7);
         period.value = destination;
         for (const key of filters) get(key + "-filter").value = "";
-        message += " Lançamento movido para " + destination.split("-").reverse().join("/") + ".";
+        message += " Competência da despesa: " + monthLabel(destination) + ".";
       }
-      await load(message);
+      await Promise.all([load(message), loadWeek()]);
     } catch (error) {
       get("error").textContent = "Não foi possível salvar. " + error.message;
     } finally {
@@ -405,10 +637,10 @@
         .eq("id", row.id).eq("updated_at", row.updated_at).select("id").maybeSingle();
       if (error) throw error;
       if (!data) {
-        await load("O lançamento mudou em outra sessão. Revise a situação antes de continuar.");
+        await Promise.all([load("O lançamento mudou em outra sessão. Revise a situação antes de continuar."), loadWeek()]);
         return;
       }
-      await load("Situação atualizada.");
+      await Promise.all([load("Situação atualizada."), loadWeek()]);
     } catch (error) {
       showNotice("Não foi possível atualizar a despesa. " + error.message, "error");
     } finally {
@@ -416,33 +648,118 @@
     }
   }
 
-  function printRequest(row) {
+  function reportHeader(title, subtitle, landscape = false) {
     const article = get("documento");
     article.replaceChildren();
-    node("p", "A2M Distribuidora · a2mLOG", article);
-    node("h1", "Solicitação de autorização de despesa", article);
+    article.classList.toggle("relatorio", landscape);
+    const header = node("header", null, article);
+    header.className = "report-head";
+    const logo = node("img", null, header);
+    logo.src = "./assets/a2m-logo-horizontal_azul.svg";
+    logo.alt = "A2M Distribuidora";
+    node("h1", title, header);
+    node("p", subtitle + " · Emitido em " + date(localDate), header);
+    return article;
+  }
+
+  function reportDetails(article, details) {
+    const grid = node("div", null, article);
+    grid.className = "report-details";
+    for (const [label, value, wide] of details) {
+      if (value == null) continue;
+      const line = node("p", null, grid);
+      if (wide) line.className = "wide";
+      node("strong", label, line);
+      line.append(document.createTextNode(value));
+    }
+  }
+
+  function reportTable(article, headings, items) {
+    if (!items.length) {
+      node("p", "Sem registros no período selecionado.", article);
+      return;
+    }
+    const table = node("table", null, article);
+    const header = node("tr", null, node("thead", null, table));
+    for (const label of headings) node("th", label, header).scope = "col";
+    const body = node("tbody", null, table);
+    for (const values of items) {
+      const tr = node("tr", null, body);
+      for (const value of values) node("td", value ?? "—", tr);
+    }
+  }
+
+  async function printDocument(article) {
+    if (busy) return;
+    busy = true;
+    const originalTitle = document.title;
+    try {
+      await article.querySelector("img").decode().catch(() => {});
+      document.title = article.querySelector("h1").textContent;
+      document.body.classList.add("imprimir");
+      window.print();
+    } finally {
+      document.body.classList.remove("imprimir");
+      document.title = originalTitle;
+      busy = false;
+    }
+  }
+
+  function printMonthly() {
+    if (busy || !monthReady) return;
+    const article = reportHeader("Relatório de despesas operacionais", "Competência " + monthLabel(period.value), true);
+    node("h2", "Orçamento da competência", article);
+    reportDetails(article, budgetCards());
+    if (budget?.justification) node("p", "Justificativa do mês · " + budget.justification, article);
+    if (budget?.action_plan) node("p", "Plano de ação · " + budget.action_plan + " · " + budget.action_owner
+      + " · " + date(budget.action_due) + (budget.action_done ? " · Concluído" : ""), article);
+    const activeFilters = filters.map(key => get(key + "-filter").selectedOptions[0])
+      .filter(option => option?.value).map(option => option.textContent);
+    node("h2", "Consolidado por centro de custo e categoria", article);
+    node("p", activeFilters.length ? "Filtros aplicados · " + activeFilters.join(" · ") : "Todos os lançamentos da competência.", article);
+    reportTable(article, ["Centro de custo", "Categoria", "A validar", "Pendente", "Autorizado", "Realizado"],
+      groupedExpenses(visibleRows).map(group => [group.unit, group.category,
+        ...["planejada", ...summaryStatuses].map(status => money(totalByStatus(group.rows, status)))]));
+    node("h2", "Detalhamento dos lançamentos", article);
+    reportTable(article, ["Data", "Despesa", "Centro / categoria", "Tipo", "Valor", "Situação", "Justificativa / ação"],
+      visibleRows.map(row => [
+        row.source_key ? monthLabel(row.incurred_on.slice(0, 7)) : date(row.incurred_on), row.description,
+        row.unit + " / " + row.category, types[row.type], money(cents(row.amount)), statuses[row.status],
+        [row.justification, row.action_plan && [row.action_plan, row.action_owner, date(row.action_due),
+          row.action_done ? "Concluído" : "Em aberto"].filter(Boolean).join(" · ")].filter(Boolean).join(" / ") || "—"
+      ]));
+    return printDocument(article);
+  }
+
+  function printWeek() {
+    if (busy || !week || get("week-content").hidden) return;
+    const article = reportHeader("Planejamento semanal de despesas", date(week.start) + " a " + date(week.end), true);
+    reportDetails(article, weeklyCards());
+    node("h2", "Programação e movimentações", article);
+    reportTable(article, ["Data prevista", "Despesa", "Centro / categoria", "Destino", "Responsável",
+      "Previsto", "Realizado / data", "Situação"], weekRows.map(weeklyValues));
+    return printDocument(article);
+  }
+
+  function printRequest(row) {
+    if (busy) return;
+    const article = reportHeader("Solicitação de autorização de despesa", "Protocolo " + row.id);
     const details = [
-      ["Protocolo", row.id], ["Emissão", date(localDate)], ["Data da despesa", date(row.incurred_on)],
+      ["Data da despesa", date(row.incurred_on)],
       ["Centro de custo", row.unit], ["Categoria", row.category],
       ["Fornecedor", row.supplier], ["Referência do comprovante", row.reference],
       ["Valor solicitado", money(cents(row.amount))],
       ["Valor previsto", row.expected_amount == null ? null : money(cents(row.expected_amount))],
       ["Desvio", row.expected_amount == null ? null : money(cents(row.amount) - cents(row.expected_amount))],
-      ["Descrição", row.description], ["Justificativa", row.justification], ["Plano de ação", row.action_plan],
+      ["Descrição", row.description, true], ["Justificativa", row.justification, true], ["Plano de ação", row.action_plan, true],
       ["Responsável pela ação", row.action_owner], ["Prazo da ação", row.action_due ? date(row.action_due) : null]
     ];
-    for (const [label, value] of details) {
-      if (value == null) continue;
-      const line = node("p", null, article);
-      node("strong", label + " — ", line);
-      line.append(document.createTextNode(value));
-    }
+    reportDetails(article, details);
     node("h2", "Decisão da gestão", article);
     node("p", "☐ Autorizada     ☐ Recusada", article);
     node("p", "Responsável _______________________________________  Data ____/____/______", article);
     node("p", "Assinatura ____________________________________________________________", article);
-    document.body.classList.add("imprimir");
-    try { window.print(); } finally { document.body.classList.remove("imprimir"); }
+    return printDocument(article);
   }
 
   async function start() {
@@ -451,8 +768,16 @@
     const admin = await canPublish(client, session);
     if (!admin) return showNotice("Este módulo está disponível para administradores do a2mLOG.", "idle");
     period.value = localDate.slice(0, 7);
+    weekDate.value = localDate;
     get("workspace").hidden = false;
-    period.addEventListener("change", () => load());
+    period.addEventListener("change", () => {
+      load();
+      if (period.value && period.checkValidity()) {
+        weekDate.value = period.value === localDate.slice(0, 7) ? localDate : period.value + "-01";
+        loadWeek();
+      }
+    });
+    weekDate.addEventListener("change", loadWeek);
     for (const key of filters) get(key + "-filter").addEventListener("change", renderView);
     get("clear-filters").addEventListener("click", () => {
       for (const key of filters) get(key + "-filter").value = "";
@@ -460,11 +785,18 @@
     });
     get("create").addEventListener("click", () => openEditor("expense", null, "direct"));
     get("create-request").addEventListener("click", () => openEditor("expense"));
+    get("create-plan").addEventListener("click", () => openEditor("plan"));
+    for (const mode of ["table", "dashboard"]) get("view-" + mode).addEventListener("click", () => {
+      view = mode;
+      applyView();
+    });
+    get("export-report").addEventListener("click", printMonthly);
+    get("export-week").addEventListener("click", printWeek);
     get("budget").addEventListener("click", () => openEditor("budget", budget));
     get("close").addEventListener("click", () => { if (!busy) editor.close(); });
     editor.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
     form.addEventListener("submit", submit);
-    await load();
+    await Promise.all([load(), loadWeek()]);
   }
 
   start().catch(error => {
