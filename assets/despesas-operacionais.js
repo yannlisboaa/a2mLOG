@@ -6,6 +6,7 @@
   const budgetTable = "operational_expense_budgets";
   const statuses = { pendente: "Pendente", autorizada: "Autorizada", recusada: "Recusada",
     realizada: "Realizada", sem_realizacao: "Sem realização" };
+  const types = { request: "Solicitação avulsa", direct: "Despesa direta", historical: "Carga histórica" };
   const currency = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" });
   const money = cents => currency.format(cents / 100);
   const cents = value => Math.round(Number(value) * 100);
@@ -19,7 +20,10 @@
   const fieldBox = get("fields");
   const save = form.querySelector("button[type=submit]");
   const notice = get("notice");
-  const filters = ["unit", "category", "status"];
+  const filters = ["unit", "category", "type", "status"];
+  const classification = ["unit", "category"];
+  const summaryStatuses = ["pendente", "autorizada", "realizada"];
+  const groupKey = value => value.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
   const actionFields = [
     ["justification", "Justificativa", "textarea"],
     ["action_plan", "Plano de ação", "textarea"],
@@ -29,7 +33,7 @@
   ];
   const expenseFields = [
     ["incurred_on", "Data da despesa", "date", true],
-    ["unit", "Unidade ou centro de custo", "text", true],
+    ["unit", "Centro de custo", "text", true],
     ["category", "Categoria", "text", true],
     ["description", "Descrição", "textarea", true],
     ["supplier", "Fornecedor"], ["reference", "Referência do comprovante"],
@@ -37,6 +41,7 @@
     ["expected_amount", "Valor previsto para a despesa (R$)", "number"]
   ];
   let rows = [];
+  const labels = {};
   let budget = null;
   let editing = null;
   let request = 0;
@@ -66,20 +71,28 @@
   }
 
   function renderFilters() {
+    for (const key of classification) {
+      labels[key] = new Map();
+      for (const row of rows) {
+        const normalized = groupKey(row[key]);
+        if (!labels[key].has(normalized)) labels[key].set(normalized, row[key].trim());
+      }
+    }
     for (const key of filters) {
       const select = get(key + "-filter");
       const selected = select.value;
-      const values = key === "status" ? Object.keys(statuses) : [...new Set(rows.map(row => row[key]))].sort();
-      select.replaceChildren(new Option("Todas", ""), ...values.map(value =>
-        new Option(key === "status" ? statuses[value] : value, value)));
-      if (values.includes(selected)) select.value = selected;
+      const options = labels[key] ? [...labels[key]].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"))
+        : Object.entries(key === "type" ? types : statuses);
+      select.replaceChildren(new Option("Todos", ""), ...options.map(([value, label]) => new Option(label, value)));
+      if (options.some(([value]) => value === selected)) select.value = selected;
     }
   }
 
   function renderView() {
     const activeFilters = filters.map(key => [key, get(key + "-filter").value])
       .filter(([, value]) => value);
-    const visible = rows.filter(row => activeFilters.every(([key, value]) => row[key] === value));
+    const visible = rows.filter(row => activeFilters.every(([key, value]) =>
+      (labels[key] ? groupKey(row[key]) : row[key]) === value));
     const filtered = activeFilters.length > 0;
     get("clear-filters").disabled = !filtered;
     const count = visible.length === 1 ? "1 lançamento" : visible.length + " lançamentos";
@@ -87,11 +100,51 @@
       ? count + " no recorte. O desvio compara as linhas realizadas ou sem realização que têm valor previsto."
       : count + " na competência. Os cards mostram o mês completo.";
     renderMetrics(visible, filtered);
+    renderGroups(visible);
     renderRows(visible);
   }
 
   function totalByStatus(items, status) {
     return items.reduce((sum, row) => sum + (row.status === status ? cents(row.amount) : 0), 0);
+  }
+
+  function renderGroups(visible) {
+    const body = get("cost-groups");
+    const foot = get("cost-total");
+    body.replaceChildren();
+    foot.replaceChildren();
+    if (!visible.length) {
+      node("td", "Nenhum valor para agrupar no recorte.", node("tr", null, body)).colSpan = 6;
+      return;
+    }
+
+    const groups = new Map();
+    for (const row of visible) {
+      const unit = labels.unit.get(groupKey(row.unit));
+      const category = labels.category.get(groupKey(row.category));
+      const key = JSON.stringify([unit, category]);
+      if (!groups.has(key)) groups.set(key, { unit, category, rows: [] });
+      groups.get(key).rows.push(row);
+    }
+    const ordered = [...groups.values()].sort((a, b) =>
+      a.unit.localeCompare(b.unit, "pt-BR") || a.category.localeCompare(b.category, "pt-BR"));
+    const addTotals = (tr, items) => {
+      node("td", items.length.toLocaleString("pt-BR"), tr).className = "num";
+      for (const status of summaryStatuses) {
+        node("td", money(totalByStatus(items, status)), tr).className = "num";
+      }
+    };
+    for (const group of ordered) {
+      const tr = node("tr", null, body);
+      node("td", group.unit, tr);
+      node("td", group.category, tr);
+      addTotals(tr, group.rows);
+    }
+    const total = node("tr", null, foot);
+    const totalLabel = node("th", "Total do recorte", total);
+    totalLabel.colSpan = 2;
+    totalLabel.scope = "row";
+    addTotals(total, visible);
   }
 
   function renderMetrics(visible, filtered) {
@@ -131,12 +184,12 @@
       const plan = !row.action_plan ? "—" : row.action_done ? "Concluído"
         : row.action_due < localDate ? "Em atraso" : "Em aberto";
       const when = row.source_key ? row.incurred_on.slice(0, 7).split("-").reverse().join("/") : date(row.incurred_on);
-      const values = [when, row.description, row.unit, row.category,
+      const values = [when, row.description, row.unit, row.category, types[row.type],
         money(cents(row.amount)), delta, statuses[row.status], plan];
       for (const value of values) node("td", value, tr);
       const actions = node("div", null, node("td", null, tr));
       actions.className = "actions";
-      button(actions, "Abrir", () => openEditor("expense", row));
+      button(actions, "Editar", () => openEditor("expense", row));
       if (row.status === "pendente") {
         button(actions, "Gerar solicitação", () => printRequest(row));
         button(actions, "Autorizar", () => advance(row, "autorizada"));
@@ -144,19 +197,18 @@
       }
       if (row.status === "autorizada") button(actions, "Marcar realizada", () => advance(row, "realizada"));
     }
-    if (!visible.length) node("td", "Nenhum lançamento para os filtros selecionados.", node("tr", null, target)).colSpan = 9;
+    if (!visible.length) node("td", "Nenhum lançamento para os filtros selecionados.", node("tr", null, target)).colSpan = 10;
   }
 
   async function load(message = "") {
     const token = ++request;
     const month = period.value;
     const first = month + "-01";
-    const table = get("expenses").closest(".panel");
-    table.hidden = true;
-    get("filters").hidden = true;
+    const panels = ["expense-list", "cost-summary", "filters"];
+    const actions = ["budget", "create", "create-request"];
+    for (const id of panels) get(id).hidden = true;
     get("metrics").replaceChildren();
-    get("budget").disabled = true;
-    get("create").disabled = true;
+    for (const id of actions) get(id).disabled = true;
     if (!month || !period.checkValidity()) {
       showNotice("Selecione uma competência válida.");
       return;
@@ -167,7 +219,7 @@
       const budgetQuery = client.from(budgetTable).select("*").eq("period", first).maybeSingle();
       for (let offset = 0; ; offset += 500) {
         const batch = await client.from(expenseTable).select("*")
-          .gte("incurred_on", first).lt("incurred_on", nextMonth(month))
+          .not("entry_type", "is", null).gte("incurred_on", first).lt("incurred_on", nextMonth(month))
           .order("incurred_on", { ascending: false }).order("id").range(offset, offset + 499);
         if (token !== request) return;
         if (batch.error) throw batch.error;
@@ -177,25 +229,33 @@
       const result = await budgetQuery;
       if (token !== request) return;
       if (result.error) throw result.error;
-      rows = items;
+      rows = items.map(row => ({ ...row, type: row.source_key ? "historical" : row.entry_type }));
       budget = result.data;
       renderFilters();
       renderView();
-      get("budget").disabled = false;
-      get("create").disabled = false;
-      table.hidden = false;
-      get("filters").hidden = false;
+      for (const id of actions) get(id).disabled = false;
+      for (const id of panels) get(id).hidden = false;
       showNotice(message || (items.length || budget ? "Competência carregada." : "Nenhum lançamento ou orçamento nesta competência."), items.length || budget || message ? "success" : "idle");
     } catch (error) {
-      if (token === request) showNotice((message ? message + " " : "") + "Não foi possível carregar a competência. Selecione o período novamente para tentar.", "error");
+      if (token !== request) return;
+      const detail = String(error.message).includes("entry_type")
+        ? "O módulo precisa da atualização do banco. Aplique supabase/despesas-operacionais.sql."
+        : "Não foi possível carregar a competência. Selecione o período novamente para tentar.";
+      showNotice((message ? message + " " : "") + detail, "error");
     }
   }
 
-  function openEditor(kind, row = null) {
-    const locked = Boolean(row && kind === "expense" && row.status !== "pendente");
-    editing = { kind, row, locked, month: period.value };
+  function openEditor(kind, row = null, entryType = "request") {
+    if (busy) return;
+    const decided = kind === "expense" && row && row.status !== "pendente";
+    editing = { kind, row, entryType, month: period.value };
     get("editor-title").textContent = kind === "budget" ? "Orçamento e plano do mês"
-      : row ? "Detalhes da despesa" : "Nova despesa";
+      : row ? "Editar lançamento" : entryType === "direct" ? "Registrar despesa realizada" : "Nova solicitação avulsa";
+    const hint = get("editor-hint");
+    hint.hidden = !decided;
+    hint.textContent = row?.status === "autorizada"
+      ? "Ao corrigir os dados do lançamento, informe o motivo. A solicitação voltará para autorização."
+      : "Ao corrigir os dados do lançamento, informe o motivo para registrar a alteração.";
     fieldBox.replaceChildren();
     get("error").textContent = "";
     const fields = kind === "budget" ? [["amount", "Orçamento mensal (R$)", "number", true]] : expenseFields;
@@ -206,18 +266,47 @@
       else input.type = type;
       input.name = key;
       input.required = required;
-      input.disabled = locked && expenseFields.some(([field]) => field === key);
+      if (key === "incurred_on") {
+        input.min = "2000-01-01";
+        input.max = "2099-12-31";
+      }
       if (type === "number") {
         input.step = "0.01";
         input.min = kind === "expense" && key === "amount" ? "0.01" : "0";
         input.max = "999999999999.99";
       }
+      if (row?.status === "sem_realizacao" && kind === "expense") {
+        if (key === "amount") {
+          input.min = "0";
+          input.readOnly = true;
+          group.title = "Registro histórico sem execução, com valor realizado igual a zero.";
+        }
+        if (key === "expected_amount") {
+          input.min = "0.01";
+          input.required = true;
+        }
+      }
       if (key === "description") input.maxLength = 2000;
-      if (key === "category" || key === "unit") input.maxLength = 100;
+      if (classification.includes(key)) {
+        input.maxLength = 100;
+        const list = node("datalist", null, group);
+        list.id = "existing-" + key;
+        input.setAttribute("list", list.id);
+        for (const label of labels[key].values()) {
+          node("option", null, list).value = label;
+        }
+      }
       if (type === "checkbox") input.checked = Boolean(row?.[key]);
       else input.value = row?.[key] ?? (key === "incurred_on" ? (localDate.startsWith(editing.month) ? localDate : editing.month + "-01") : "");
     }
-    if (locked && row.decided_at) {
+    if (decided) {
+      const group = node("label", "Motivo da correção", fieldBox);
+      group.className = "wide";
+      const reason = node("textarea", null, group);
+      reason.name = "revision_reason";
+      reason.maxLength = 1000;
+    }
+    if (decided && row.decided_at) {
       node("p", "Decisão registrada em " + new Date(row.decided_at).toLocaleString("pt-BR", { timeZone: "America/Fortaleza" }), fieldBox).className = "wide";
     }
     editor.showModal();
@@ -226,7 +315,7 @@
   async function submit(event) {
     event.preventDefault();
     if (busy) return;
-    const { kind, row, locked, month } = editing;
+    const { kind, row, entryType, month } = editing;
     const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim() || null]));
     values.action_done = Boolean(values.action_done);
     if (values.action_plan && (!values.action_owner || !values.action_due)) {
@@ -237,14 +326,34 @@
       get("error").textContent = "Informe o plano antes de marcar a ação como concluída.";
       return;
     }
-    if (kind === "expense" && !locked) {
-      if (!values.incurred_on?.startsWith(month) || !values.unit || !values.category || !values.description) {
-        get("error").textContent = "Preencha unidade, categoria, descrição e uma data da competência selecionada.";
+    if (kind === "expense") {
+      if (!values.incurred_on || !values.unit || !values.category || !values.description) {
+        get("error").textContent = "Preencha a data, o centro de custo, a categoria e a descrição.";
         return;
       }
-      if (values.expected_amount != null && cents(values.amount) > cents(values.expected_amount) && !values.justification) {
+      if (!row && !values.incurred_on.startsWith(month + "-")) {
+        get("error").textContent = "Informe uma data da competência selecionada.";
+        return;
+      }
+      if (!row?.source_key && values.expected_amount != null && cents(values.amount) > cents(values.expected_amount) && !values.justification) {
         get("error").textContent = "Justifique o valor acima do previsto.";
         return;
+      }
+      if (row) {
+        const materialChanges = expenseFields.filter(([key, , type]) => {
+          const previous = row[key] == null ? null : String(row[key]).trim() || null;
+          const current = values[key] ?? null;
+          const unchanged = type === "number" && current != null && previous != null
+            ? cents(current) === cents(previous)
+            : current === previous;
+          if (unchanged) delete values[key];
+          return !unchanged;
+        });
+        if (row.status !== "pendente" && materialChanges.length && !values.revision_reason) {
+          get("error").textContent = "Informe o motivo da correção.";
+          return;
+        }
+        if (!materialChanges.length) delete values.revision_reason;
       }
     }
     if (kind === "budget" && totalByStatus(rows, "realizada") > cents(values.amount) && !values.justification) {
@@ -253,6 +362,7 @@
     }
     busy = true;
     save.disabled = true;
+    period.disabled = true;
     get("error").textContent = "";
     setStatus(get("save-status"), "Salvando no banco de dados…", "busy");
     try {
@@ -261,17 +371,27 @@
         .eq("period", row.period).eq("updated_at", row.updated_at);
       else if (kind === "budget") query = client.from(budgetTable).insert({ ...values, period: month + "-01" });
       else if (row) query = client.from(expenseTable).update(values).eq("id", row.id).eq("updated_at", row.updated_at);
-      else query = client.from(expenseTable).insert(values);
+      else query = client.from(expenseTable).insert({ ...values, entry_type: entryType });
       const { data, error } = await query.select().maybeSingle();
       if (error) throw error;
       if (!data) throw new Error("O lançamento foi alterado em outra sessão. Feche o formulário e recarregue a competência.");
       editor.close();
-      await load("Registro salvo com sucesso.");
+      let message = row?.status === "autorizada" && data.status === "pendente"
+        ? "Correção salva. A solicitação voltou para autorização."
+        : "Registro salvo com sucesso.";
+      if (kind === "expense" && data.incurred_on.slice(0, 7) !== period.value) {
+        const destination = data.incurred_on.slice(0, 7);
+        period.value = destination;
+        for (const key of filters) get(key + "-filter").value = "";
+        message += " Lançamento movido para " + destination.split("-").reverse().join("/") + ".";
+      }
+      await load(message);
     } catch (error) {
       get("error").textContent = "Não foi possível salvar. " + error.message;
     } finally {
       setStatus(get("save-status"), "");
       save.disabled = false;
+      period.disabled = false;
       busy = false;
     }
   }
@@ -303,7 +423,7 @@
     node("h1", "Solicitação de autorização de despesa", article);
     const details = [
       ["Protocolo", row.id], ["Emissão", date(localDate)], ["Data da despesa", date(row.incurred_on)],
-      ["Unidade ou centro de custo", row.unit], ["Categoria", row.category],
+      ["Centro de custo", row.unit], ["Categoria", row.category],
       ["Fornecedor", row.supplier], ["Referência do comprovante", row.reference],
       ["Valor solicitado", money(cents(row.amount))],
       ["Valor previsto", row.expected_amount == null ? null : money(cents(row.expected_amount))],
@@ -338,7 +458,8 @@
       for (const key of filters) get(key + "-filter").value = "";
       renderView();
     });
-    get("create").addEventListener("click", () => openEditor("expense"));
+    get("create").addEventListener("click", () => openEditor("expense", null, "direct"));
+    get("create-request").addEventListener("click", () => openEditor("expense"));
     get("budget").addEventListener("click", () => openEditor("budget", budget));
     get("close").addEventListener("click", () => { if (!busy) editor.close(); });
     editor.addEventListener("cancel", event => { if (busy) event.preventDefault(); });

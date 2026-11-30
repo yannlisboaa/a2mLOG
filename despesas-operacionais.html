@@ -12,9 +12,9 @@
     h1,h2,p{margin:0 0 12px}
     .toolbar,.actions,.metrics{display:flex;gap:12px;align-items:end;flex-wrap:wrap}
     .toolbar{justify-content:space-between;margin:20px 0}
-    .filter-bar{grid-template-columns:repeat(3,minmax(150px,1fr)) auto;align-items:end}
+    .filter-bar{grid-template-columns:repeat(4,minmax(130px,1fr)) auto;align-items:end}
     .filter-summary{color:#46596d;font-size:.9rem}
-    @media(max-width:720px){.filter-bar{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
+    @media(max-width:840px){.filter-bar{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
     .metrics{align-items:stretch;margin-bottom:18px}
     .metrics div,.panel{background:white;border:1px solid #dce3e9;border-radius:10px;padding:16px}
     .metrics div{flex:1 1 145px}
@@ -24,6 +24,7 @@
     table{width:100%;border-collapse:collapse;text-align:left}
     th,td{padding:12px;border-bottom:1px solid #dce3e9;vertical-align:top}
     th{background:#f0f4fa}
+    #cost-summary .num{white-space:nowrap}
     button{font:inherit;color:var(--a2m-blue);background:white;border:1px solid #7b91ac;border-radius:7px;padding:8px 12px;cursor:pointer}
     button.primary{color:white;background:var(--a2m-blue);border-color:var(--a2m-blue)}
     button:disabled{opacity:.55;cursor:wait}
@@ -74,24 +75,41 @@
         <label>Competência <input id="period" type="month" min="2000-01" max="2099-12" required></label>
         <div class="actions">
           <button type="button" id="budget">Orçamento e plano do mês</button>
-          <button type="button" id="create" class="primary">Nova despesa</button>
+          <button type="button" id="create">Registrar despesa realizada</button>
+          <button type="button" id="create-request" class="primary">Nova solicitação avulsa</button>
         </div>
       </div>
       <section class="panel a2m-panel" id="filters" aria-label="Filtros de despesas" hidden>
         <div class="fields filter-bar a2m-controls">
-          <label>Unidade <select id="unit-filter"></select></label>
+          <label>Centro de custo <select id="unit-filter"></select></label>
           <label>Categoria <select id="category-filter"></select></label>
+          <label>Tipo <select id="type-filter"></select></label>
           <label>Situação <select id="status-filter"></select></label>
           <button type="button" id="clear-filters" disabled>Limpar filtros</button>
         </div>
         <p class="filter-summary" id="filter-summary"></p>
       </section>
       <div class="metrics a2m-metrics" id="metrics" aria-live="polite"></div>
-      <section class="panel a2m-panel">
+      <section class="panel a2m-panel" id="cost-summary" aria-labelledby="cost-summary-title" hidden>
+        <h2 id="cost-summary-title">Consolidado por centro de custo e categoria</h2>
+        <p class="filter-summary">O custo realizado reúne as despesas diretas e as solicitações já executadas.</p>
+        <div class="table-scroll a2m-table-scroll">
+          <table class="a2m-table">
+            <thead>
+              <tr><th scope="col">Centro de custo</th><th scope="col">Categoria</th>
+                <th scope="col" class="num">Lançamentos</th><th scope="col" class="num">Pendente</th>
+                <th scope="col" class="num">Autorizado</th><th scope="col" class="num">Realizado</th></tr>
+            </thead>
+            <tbody id="cost-groups"></tbody>
+            <tfoot id="cost-total"></tfoot>
+          </table>
+        </div>
+      </section>
+      <section class="panel a2m-panel" id="expense-list" hidden>
         <h2>Lançamentos</h2>
         <div class="table-scroll a2m-table-scroll">
           <table class="a2m-table">
-            <thead><tr><th>Data / competência</th><th>Despesa</th><th>Unidade</th><th>Categoria</th><th>Valor</th><th>Desvio</th><th>Situação</th><th>Plano de ação</th><th>Ações</th></tr></thead>
+            <thead><tr><th>Data / competência</th><th>Despesa</th><th>Centro de custo</th><th>Categoria</th><th>Tipo</th><th>Valor</th><th>Desvio</th><th>Situação</th><th>Plano de ação</th><th>Ações</th></tr></thead>
             <tbody id="expenses"></tbody>
           </table>
         </div>
@@ -100,6 +118,7 @@
   </main>
   <dialog class="a2m-panel" id="editor" aria-labelledby="editor-title">
     <h2 id="editor-title"></h2>
+    <p id="editor-hint" class="filter-summary" hidden></p>
     <form id="editor-form">
       <div id="fields" class="fields a2m-controls"></div>
       <p class="a2m-feedback" id="save-status" role="status" aria-live="polite"></p>
@@ -114,7 +133,7 @@
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script src="./assets/supabase-config.js"></script>
   <script src="./assets/feedback.js"></script>
-    <script src="./assets/auth.js"></script>
-  <script src="./assets/despesas-operacionais.js?v=2026-11-feedback"></script>
+  <script src="./assets/auth.js"></script>
+  <script src="./assets/despesas-operacionais.js?v=2026-11-solicitacoes"></script>
 </body>
 </html>
