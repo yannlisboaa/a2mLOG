@@ -3,13 +3,13 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#101aa8" />
+    <meta name="theme-color" content="#1f3c66" />
     <title>Conciliação de Estoque | a2mLOG</title>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
       :root {
-        --blue: #17269f;
-        --navy: #101c8e;
+        --blue: var(--a2m-blue);
+        --navy: var(--a2m-blue);
         --ink: #263142;
         --muted: #758091;
         --line: #e5e8ef;
@@ -314,7 +314,7 @@
         top: 0;
         height: 100vh;
         overflow: auto;
-        background: #09139b;
+        background: var(--a2m-blue);
         padding: 20px 15px;
         color: white;
       }
@@ -373,7 +373,7 @@
         height: 62px;
         margin: 0 -10px 8px;
         padding: 7px 20px;
-        background: #09139b;
+        background: var(--a2m-blue);
         color: #fff;
         display: flex;
         align-items: center;
@@ -409,7 +409,7 @@
         gap: 7px;
       }
       .button {
-        background: #17269f;
+        background: var(--a2m-blue);
         border-radius: 2px;
         font-size: 12px;
       }
@@ -432,7 +432,7 @@
       }
       .metric strong {
         margin: 5px 0 2px;
-        color: #16269c;
+        color: var(--a2m-blue);
         font-size: 24px;
         letter-spacing: -0.4px;
       }
@@ -459,14 +459,14 @@
         font-size: 12px;
       }
       thead {
-        background: #17269f;
+        background: var(--a2m-blue);
       }
       th {
         padding: 9px 8px;
         font-weight: 500;
       }
       .table-head {
-        background: #203f68;
+        background: var(--a2m-blue);
         color: #fff;
         vertical-align: top;
       }
@@ -487,7 +487,7 @@
         border: 1px solid #d7dbe3;
         border-radius: 5px;
         background: #fff;
-        color: #173274;
+        color: var(--a2m-blue);
         text-align: right;
         font:
           11px Arial,
@@ -496,9 +496,9 @@
       }
       .table-head .header-filter:hover,
       .table-head .header-filter.active {
-        border-color: #244b8a;
+        border-color: var(--a2m-blue);
         background: #eaf0fb;
-        color: #102783;
+        color: var(--a2m-blue);
       }
       .excel-filter-menu {
         position: fixed;
@@ -510,7 +510,7 @@
         border-radius: 6px;
         background: #fff;
         color: #233657;
-        box-shadow: 0 8px 28px #0b1b7133;
+        box-shadow: 0 8px 28px rgb(var(--a2m-blue-rgb) / .12);
         font:
           12px Arial,
           sans-serif;
@@ -539,7 +539,7 @@
         border: 1px solid #d4dceb;
         border-radius: 4px;
         background: #f7f9fd;
-        color: #183273;
+        color: var(--a2m-blue);
         cursor: pointer;
       }
       .excel-filter-menu .option-list {
@@ -608,7 +608,7 @@
       }
       .chart h3 {
         margin-bottom: 15px;
-        color: #17269f;
+        color: var(--a2m-blue);
         font-size: 17px;
         font-weight: 500;
       }
@@ -624,7 +624,7 @@
       }
       .bar {
         height: 17px;
-        background: #17269f;
+        background: var(--a2m-blue);
       }
       .notice {
         font-size: 11px;
@@ -691,10 +691,10 @@
     </style>
     <style>
       :root {
-        --navy: #0b1b71;
-        --blue: #102783;
+        --navy: var(--a2m-blue);
+        --blue: var(--a2m-blue);
         --bg: #f6f7fb;
-        --ink: #10256f;
+        --ink: var(--a2m-blue);
         --line: #d7deed;
         --muted: #6576a6;
         --red: #c93637;
@@ -712,7 +712,7 @@
       .side {
         background: #fff;
         color: var(--navy);
-        border-right: 3px solid #102783;
+        border-right: 3px solid var(--a2m-blue);
         padding: 15px 14px;
         box-shadow: none;
       }
@@ -729,7 +729,7 @@
       }
       .side label {
         margin: 0 0 18px;
-        color: #0c236e;
+        color: var(--a2m-blue);
         font-size: 15px;
         font-weight: 700;
       }
@@ -737,14 +737,14 @@
         height: 36px;
         border: 1px solid #b7c4e5;
         border-radius: 2px;
-        color: #173274;
+        color: var(--a2m-blue);
         font-size: 13px;
       }
       .reset-filter {
-        border-color: #152c80;
+        border-color: var(--a2m-blue);
         border-radius: 3px;
         background: #fff;
-        color: #102783;
+        color: var(--a2m-blue);
       }
       .main {
         padding: 0 17px 22px;
@@ -755,13 +755,13 @@
         margin: 0 -17px 12px;
         padding: 5px 20px;
         background: #fff;
-        color: #0c236e;
-        border-bottom: 3px solid #102783;
+        color: var(--a2m-blue);
+        border-bottom: 3px solid var(--a2m-blue);
         font-size: 30px;
       }
       .toggle-sidebar {
         border: 1px solid #aab8da;
-        color: #102783;
+        color: var(--a2m-blue);
         background: white;
       }
       .tabs {
@@ -773,15 +773,15 @@
       .tab {
         height: 34px;
         padding: 0 13px;
-        border: 1px solid #102783;
+        border: 1px solid var(--a2m-blue);
         border-radius: 4px;
         background: #fff;
-        color: #102783;
+        color: var(--a2m-blue);
         font-size: 12px;
         font-weight: 700;
       }
       .tab.active {
-        background: #102783;
+        background: var(--a2m-blue);
         color: white;
       }
       .portal-link {
@@ -796,7 +796,7 @@
         font-size: 30px;
         font-weight: 800;
         letter-spacing: 0.1px;
-        color: #091f73;
+        color: var(--a2m-blue);
       }
       .sort-mark {
         position: relative;
@@ -820,11 +820,11 @@
       }
       .button {
         border-radius: 4px;
-        background: #102783;
+        background: var(--a2m-blue);
       }
       .button.secondary {
         border-color: #d7deed;
-        color: #102783;
+        color: var(--a2m-blue);
         background: #fff;
       }
       .metrics {
@@ -838,17 +838,17 @@
         border: 1px solid #d7deed;
         border-radius: 4px;
         background: #fff;
-        box-shadow: 0 2px 8px #12256e12;
+        box-shadow: 0 2px 8px rgb(var(--a2m-blue-rgb) / .12);
       }
       .metric strong {
         margin: 3px 0 6px;
-        color: #0c267a;
+        color: var(--a2m-blue);
         font-size: 22px;
         font-weight: 800;
         letter-spacing: 0;
       }
       .metric small {
-        color: #10256f;
+        color: var(--a2m-blue);
         font-size: 12px;
         font-weight: 500;
       }
@@ -885,10 +885,10 @@
       }
       table {
         font-size: 12px;
-        color: #0d2875;
+        color: var(--a2m-blue);
       }
       thead {
-        background: #0e1f70;
+        background: var(--a2m-blue);
         color: #fff;
       }
       th {
@@ -898,7 +898,7 @@
       }
       .column-filters {
         background: #fff;
-        color: #173274;
+        color: var(--a2m-blue);
       }
       .column-filters th {
         padding: 4px 3px;
@@ -923,7 +923,7 @@
       td input {
         border: 1px solid #d4dced;
         border-radius: 2px;
-        color: #10256f;
+        color: var(--a2m-blue);
       }
       td input.just {
         width: 320px;
@@ -964,23 +964,23 @@
         border: 1px solid #d7deed;
         border-radius: 4px;
         background: #fff;
-        box-shadow: 0 2px 8px #12256e12;
+        box-shadow: 0 2px 8px rgb(var(--a2m-blue-rgb) / .12);
       }
       .chart h3 {
         margin: 0 0 14px;
-        color: #0c267a;
+        color: var(--a2m-blue);
         font-size: 17px;
         font-weight: 700;
       }
       .barrow {
         grid-template-columns: 76px 1fr 43px;
-        color: #294077;
+        color: var(--a2m-blue);
         font-size: 10px;
       }
       .bar {
         height: 16px;
         border-radius: 0;
-        background: #102783;
+        background: var(--a2m-blue);
       }
       .pager {
         display: flex;
@@ -1088,7 +1088,7 @@
         min-width: 0;
         flex-direction: column;
         gap: 6px;
-        color: #10256f;
+        color: var(--a2m-blue);
         font-size: 12px;
         font-weight: 700;
       }
@@ -1096,7 +1096,7 @@
         width: 100%;
         height: 38px;
         padding: 0 10px;
-        color: #173274;
+        color: var(--a2m-blue);
         background: #fff;
         font:
           13px Arial,
@@ -1106,9 +1106,9 @@
         width: auto;
         min-height: 38px;
         padding: 0 15px;
-        border: 1px solid #102783;
+        border: 1px solid var(--a2m-blue);
         border-radius: 8px;
-        background: #102783;
+        background: var(--a2m-blue);
         color: #fff;
         font-size: 12px;
         font-weight: 700;
@@ -1149,14 +1149,14 @@
         border-radius: 4px;
       }
       .status .loading {
-        color: #173274;
+        color: var(--a2m-blue);
         background: #eef3ff;
       }
       .status-spinner {
         width: 13px;
         height: 13px;
         border: 2px solid #c5d2f2;
-        border-top-color: #102783;
+        border-top-color: var(--a2m-blue);
         border-radius: 50%;
         animation: status-spin 0.75s linear infinite;
       }
@@ -1866,7 +1866,7 @@
             Rondonia: "#df3d9e",
             Rondônia: "#df3d9e",
             Acre: "#04a7e5",
-          }[name] || "#162b8c"
+          }[name] || "#1f3c66"
         );
       }
       function chart(scope, accuracyScope = scope) {
