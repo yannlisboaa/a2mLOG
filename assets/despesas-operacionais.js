@@ -1,6 +1,7 @@
 (() => {
   const get = id => document.getElementById(id);
   const client = window.A2M_SUPABASE_CLIENT;
+  const { setStatus, canPublish } = window.A2M_FEEDBACK;
   const expenseTable = "operational_expenses";
   const budgetTable = "operational_expense_budgets";
   const statuses = { pendente: "Pendente", autorizada: "Autorizada", recusada: "Recusada",
@@ -55,10 +56,8 @@
     return item;
   }
 
-  function showNotice(message, error = false) {
-    notice.textContent = message;
-    notice.setAttribute("role", error ? "alert" : "status");
-    notice.hidden = !message;
+  function showNotice(message, state = "idle") {
+    setStatus(notice, message, state);
   }
 
   function nextMonth(month) {
@@ -162,7 +161,7 @@
       showNotice("Selecione uma competência válida.");
       return;
     }
-    showNotice("Carregando competência.");
+    showNotice("Consultando despesas e orçamento no banco de dados…", "busy");
     try {
       const items = [];
       const budgetQuery = client.from(budgetTable).select("*").eq("period", first).maybeSingle();
@@ -186,9 +185,9 @@
       get("create").disabled = false;
       table.hidden = false;
       get("filters").hidden = false;
-      showNotice(message);
+      showNotice(message || (items.length || budget ? "Competência carregada." : "Nenhum lançamento ou orçamento nesta competência."), items.length || budget || message ? "success" : "idle");
     } catch (error) {
-      if (token === request) showNotice("Falha ao carregar a competência. " + error.message, true);
+      if (token === request) showNotice((message ? message + " " : "") + "Não foi possível carregar a competência. Selecione o período novamente para tentar.", "error");
     }
   }
 
@@ -254,6 +253,8 @@
     }
     busy = true;
     save.disabled = true;
+    get("error").textContent = "";
+    setStatus(get("save-status"), "Salvando no banco de dados…", "busy");
     try {
       let query;
       if (kind === "budget" && row) query = client.from(budgetTable).update(values)
@@ -265,10 +266,11 @@
       if (error) throw error;
       if (!data) throw new Error("O lançamento foi alterado em outra sessão. Feche o formulário e recarregue a competência.");
       editor.close();
-      await load("Registro salvo.");
+      await load("Registro salvo com sucesso.");
     } catch (error) {
-      get("error").textContent = error.message;
+      get("error").textContent = "Não foi possível salvar. " + error.message;
     } finally {
+      setStatus(get("save-status"), "");
       save.disabled = false;
       busy = false;
     }
@@ -277,6 +279,7 @@
   async function advance(row, status) {
     if (busy || !window.confirm("Registrar a situação " + statuses[status] + " para esta despesa?")) return;
     busy = true;
+    showNotice("Atualizando a situação da despesa no banco de dados…", "busy");
     try {
       const { data, error } = await client.from(expenseTable).update({ status })
         .eq("id", row.id).eq("updated_at", row.updated_at).select("id").maybeSingle();
@@ -287,7 +290,7 @@
       }
       await load("Situação atualizada.");
     } catch (error) {
-      showNotice(error.message, true);
+      showNotice("Não foi possível atualizar a despesa. " + error.message, "error");
     } finally {
       busy = false;
     }
@@ -325,9 +328,8 @@
   async function start() {
     const session = await window.A2M_AUTH_READY;
     if (!session || !client) return;
-    const { data, error } = await client.from("profiles").select("role").eq("id", session.user.id).maybeSingle();
-    if (error) return showNotice("Falha ao verificar o acesso. " + error.message, true);
-    if (data?.role !== "admin") return showNotice("Este módulo está disponível para administradores do a2mLOG.", true);
+    const admin = await canPublish(client, session);
+    if (!admin) return showNotice("Este módulo está disponível para administradores do a2mLOG.", "idle");
     period.value = localDate.slice(0, 7);
     get("workspace").hidden = false;
     period.addEventListener("change", () => load());
@@ -344,5 +346,8 @@
     await load();
   }
 
-  start().catch(error => showNotice(error.message, true));
+  start().catch(error => {
+    console.error("Falha ao verificar o acesso a Despesas", error);
+    showNotice("Não foi possível validar seu acesso. Atualize a página para tentar novamente.", "error");
+  });
 })();

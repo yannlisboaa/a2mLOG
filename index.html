@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#101aa8" />
     <title>Acesso ao Portal | A2M</title>
-    <link rel="stylesheet" href="./assets/sistema.css" />
     <style>
       * {
         box-sizing: border-box;
@@ -141,6 +140,10 @@
         background: #fff4d9;
         color: #7c5a10;
       }
+      .notice[data-kind="busy"] {
+        background: #edf3fa;
+        color: var(--a2m-deep);
+      }
       .notice[data-kind="success"] {
         background: #e7f7f2;
         color: #126e5f;
@@ -192,6 +195,7 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="./assets/sistema.css" />
   </head>
   <body data-page="login">
     <main class="login-shell">
@@ -211,10 +215,10 @@
           ambiente de trabalho.
         </p>
       </section>
-      <section class="login-card">
+      <section class="login-card a2m-panel">
         <h2>Entrar no portal</h2>
         <p class="sub">Use sua conta corporativa autorizada.</p>
-        <div class="notice" data-auth-notice hidden></div>
+        <div class="notice" data-auth-notice role="status" aria-live="polite" aria-atomic="true" hidden></div>
         <form id="loginForm">
           <div class="field">
             <label for="email">E-mail</label

@@ -3,7 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
-    <meta name="theme-color" content="#101c9a" />
+    <meta name="theme-color" content="#101aa8" />
     <title>Conciliação de Estoque | a2mLOG</title>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <style>
@@ -1061,18 +1061,16 @@
         }
       }
     </style>
-    <link rel="stylesheet" href="./assets/sistema.css" />
     <style>
       .app {
         display: block !important;
         grid-template-columns: 1fr !important;
         min-height: calc(100vh - 76px);
-        background: #f6f7fb !important;
+        background: var(--a2m-bg);
       }
       .main {
         min-width: 0;
-        padding: 0 22px 24px !important;
-        background: #f6f7fb !important;
+        background: var(--a2m-bg);
       }
       .top {
         justify-content: flex-end !important;
@@ -1083,11 +1081,7 @@
         align-items: end;
         gap: 12px;
         margin: 0 0 12px;
-        padding: 14px 16px !important;
-        border: 1px solid #d7deed !important;
-        border-radius: 8px !important;
-        background: #fff !important;
-        box-shadow: 0 2px 8px #12256e12 !important;
+
       }
       .top-filters label {
         display: flex;
@@ -1130,9 +1124,6 @@
         }
       }
       @media (max-width: 760px) {
-        .main {
-          padding: 0 10px 18px !important;
-        }
         .top-filters {
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 10px;
@@ -1203,8 +1194,10 @@
         padding: 0 24px 20px;
       }
     </style>
+    <link rel="stylesheet" href="./assets/sistema.css" />
   </head>
   <body data-auth="required">
+    <div class="a2m-auth-loading" role="status" data-feedback="busy">Validando sua sessão no portal…</div>
     <header class="system-bar">
       <div class="system-brand">
         <img
@@ -1215,8 +1208,8 @@
         />
       </div>
       <nav class="system-nav" aria-label="Navegação principal">
-        <a href="./index.html">Visão geral</a
-        ><a class="active" href="./conciliacao-estoque.html">Conciliação</a
+        <a href="./portal.html">Visão geral</a
+        ><a class="active" href="./conciliacao-estoque.html" aria-current="page">Conciliação</a
         ><a href="./kpis-estoque.html">KPIs Estoque</a
         ><a href="./shelf-life.html">Shelf-Life</a
         ><a href="./tms.html">Operação TMS</a
@@ -1225,9 +1218,22 @@
       </nav>
     </header>
     <div class="app">
-      <main class="main">
+      <main class="main a2m-shell">
+        <section class="a2m-upload-head">
+          <div>
+            <h1>Conciliação de estoque</h1>
+            <p>Compare o estoque do sistema com a contagem física.</p>
+          </div>
+          <div class="a2m-upload">
+            <label for="upload">Carregar base de estoque</label>
+            <input id="upload" type="file" accept=".xlsx,.xls,.csv" aria-describedby="fileInfo" disabled>
+            <p class="a2m-upload-hint" id="fileInfo">Formatos: XLSX, XLS, CSV.</p>
+            <p class="a2m-upload-hint" id="fileInfoBase" hidden></p>
+            <p class="a2m-feedback" id="uploadStatus" role="status" aria-live="polite" aria-atomic="true" data-feedback="busy">Consultando permissões…</p>
+          </div>
+        </section>
         <section
-          class="filters top-filters"
+          class="filters top-filters a2m-filters"
           aria-label="Filtros da conciliação"
         >
           <label
@@ -1252,28 +1258,10 @@
             >Curva ABC<select id="curveFilter">
               <option value="">Todas</option>
             </select></label
-          ><button class="reset-filter" id="resetFilters" type="button">
+          ><button class="reset-filter button secondary" id="resetFilters" type="button">
             Limpar filtros
           </button>
         </section>
-        <div class="drop">
-          <div>
-            <b>Base de estoque</b>
-            <div class="notice" id="fileInfo">
-              Selecione Excel (.xlsx/.xls) ou CSV com as colunas ID Sistema e
-              Estoque Sistema.
-            </div>
-          </div>
-          <div>
-            <label class="button" for="upload">Selecionar arquivo da base</label
-            ><input
-              class="file"
-              id="upload"
-              type="file"
-              accept=".xlsx,.xls,.csv"
-            />
-          </div>
-        </div>
         <div class="actions">
           <button class="button secondary" id="backup">
             Exportar backup JSON</button
@@ -1286,25 +1274,18 @@
             Exportar conciliação CSV</button
           ><button class="button secondary" id="clear">
             Limpar base deste navegador</button
-          ><span
-            class="status loading"
-            id="status"
-            role="status"
-            aria-live="polite"
-            ><i class="status-spinner" aria-hidden="true"></i>Conectando ao
-            Supabase para buscar a base atualizada…</span
-          >
+          ><span class="a2m-feedback" id="status" role="status" aria-live="polite" aria-atomic="true"></span>
         </div>
         <section class="metrics">
-          <div class="metric">
+          <div class="metric a2m-metric">
             <strong id="m-total">0</strong><small>Itens conciliados</small
             ><em id="m-pending">+ 0 pendentes no recorte</em>
           </div>
-          <div class="metric">
+          <div class="metric a2m-metric">
             <strong id="m-diff">0</strong><small>Diferenças</small
             ><em id="m-balance">0 sobras · 0 faltas</em>
           </div>
-          <div class="metric">
+          <div class="metric a2m-metric">
             <strong id="m-acc">—</strong><small>Acurácia do recorte</small
             ><em
               id="m-acc-detail"
@@ -1312,7 +1293,7 @@
               >Considera os filtros ativos</em
             >
           </div>
-          <div class="metric">
+          <div class="metric a2m-metric">
             <strong id="m-value">—</strong><small>Valor conciliado*</small
             ><em
               id="m-value-detail"
@@ -1320,16 +1301,16 @@
               >Aguardando base</em
             >
           </div>
-          <div class="metric">
+          <div class="metric a2m-metric">
             <strong id="m-loss">R$ 0,00</strong><small>Valor diferença*</small
             ><em id="m-value-split">sobra R$ 0,00 · falta R$ 0,00</em>
           </div>
-          <div class="metric">
+          <div class="metric a2m-metric">
             <strong id="m-days">0</strong><small>Dias conciliados</small
             ><em id="m-day-range">—</em>
           </div>
         </section>
-        <div class="filters">
+        <div class="filters a2m-filters">
           <label
             >Buscar
             <input
@@ -1345,8 +1326,8 @@
             </button>
           </div>
         </div>
-        <div class="table-wrap">
-          <table>
+        <div class="table-wrap a2m-table-scroll">
+          <table class="a2m-table">
             <thead>
               <tr class="table-head">
                 <th>
@@ -1487,15 +1468,15 @@
             cabeçalho afetam somente a tabela; a acurácia ignora Status para
             manter a leitura do recorte completo.
           </p>
-          <div class="chart">
+          <div class="chart a2m-panel">
             <h3>Acurácia por Armazém</h3>
             <div id="accuracy"></div>
           </div>
-          <div class="chart">
+          <div class="chart a2m-panel">
             <h3>Ranking de Diferenças por Armazém</h3>
             <div id="ranking"></div>
           </div>
-          <div class="chart">
+          <div class="chart a2m-panel">
             <h3>Dias Conciliados por Armazém</h3>
             <div id="daysRanking"></div>
           </div>
@@ -1509,6 +1490,7 @@
     <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./assets/supabase-config.js"></script>
+    <script src="./assets/feedback.js"></script>
     <script src="./assets/auth.js"></script>
     <script>
       const KEY = "a2mlog_conciliacao_estoque_v1",
@@ -1661,9 +1643,7 @@
         try {
           localStorage.setItem(KEY, JSON.stringify(data));
         } catch (e) {
-          $("#status").textContent =
-            "Armazenamento local cheio. Exporte backup e reduza a base.";
-          $("#status").className = "status bad";
+          setStatus(actionStatus, "Armazenamento local cheio. Exporte um backup.", "error");
         }
       }
       function saveSoon() {
@@ -2458,7 +2438,11 @@
             ? "conferido"
             : "divergente";
       }
-      async function publishConciliation(records, fileName) {
+      const { setStatus, bindUpload, canPublish } = window.A2M_FEEDBACK;
+      const upload = $("#upload");
+      const uploadStatus = $("#uploadStatus");
+      const actionStatus = $("#status");
+      async function publishConciliation(records, fileName, progress) {
         const client = window.A2M_SUPABASE_CLIENT,
           session = await window.A2M_AUTH_READY;
         if (!client || !session)
@@ -2478,86 +2462,64 @@
               ? "Somente um administrador pode publicar uma nova base de Conciliação."
               : impError.message,
           );
-        const rows = records.map((r) => {
-          r.cloudId = crypto.randomUUID();
-          return {
-            id: r.cloudId,
-            import_id: imp.id,
-            reconciliation_date: toISODate(r.date),
-            warehouse: r.warehouse,
-            item_id: r.id,
-            product: r.product || "Produto não informado",
-            segment: r.segment || null,
-            curve: r.curve || null,
-            system_quantity: r.system,
-            reconciliation_quantity: r.reconciliationBase,
-            physical_quantity: r.physical,
-            has_physical: r.hasPhysical,
-            unit_cost: r.cost,
-            justification: r.justification || null,
-            status: cloudStatus(r),
-            created_by: session.user.id,
-          };
-        });
-        for (let i = 0; i < rows.length; i += 500) {
-          const { error } = await client
-            .from("reconciliation_items")
-            .insert(rows.slice(i, i + 500));
-          if (error)
+        try {
+          const rows = records.map((r) => {
+            r.cloudId = crypto.randomUUID();
+            return {
+              id: r.cloudId,
+              import_id: imp.id,
+              reconciliation_date: toISODate(r.date),
+              warehouse: r.warehouse,
+              item_id: r.id,
+              product: r.product || "Produto não informado",
+              segment: r.segment || null,
+              curve: r.curve || null,
+              system_quantity: r.system,
+              reconciliation_quantity: r.reconciliationBase,
+              physical_quantity: r.physical,
+              has_physical: r.hasPhysical,
+              unit_cost: r.cost,
+              justification: r.justification || null,
+              status: cloudStatus(r),
+              created_by: session.user.id,
+            };
+          });
+          for (let i = 0; i < rows.length; i += 500) {
+            const { error } = await client
+              .from("reconciliation_items")
+              .insert(rows.slice(i, i + 500));
+            if (error)
+              throw Error(
+                error.message.includes("reconciliation_quantity")
+                  ? "Atualize o schema do Supabase para incluir o campo Saldo Conciliação e tente novamente."
+                  : "A carga não foi publicada. Confira o schema do Supabase e se o usuário é administrador. Detalhe: " +
+                      error.message,
+              );
+          }
+          progress("Publicando a nova base de Conciliação…");
+          const { error: readyError } = await client
+            .from("reconciliation_imports")
+            .update({ status: "ready" })
+            .eq("id", imp.id).select("id").single();
+          if (readyError)
             throw Error(
-              error.message.includes("reconciliation_quantity")
-                ? "Atualize o schema do Supabase para incluir o campo Saldo Conciliação e tente novamente."
-                : "A carga não foi publicada. Confira o schema do Supabase e se o usuário é administrador. Detalhe: " +
-                    error.message,
+              "Não foi possível concluir a publicação da base. Detalhe: " +
+                readyError.message,
             );
+        } catch (error) {
+          await client.from("reconciliation_imports").delete().eq("id", imp.id).eq("status", "importing");
+          throw error;
         }
-        const { error: readyError } = await client
-          .from("reconciliation_imports")
-          .update({ status: "ready" })
-          .eq("id", imp.id);
-        if (readyError)
-          throw Error(
-            "Não foi possível concluir a publicação da base. Detalhe: " +
-              readyError.message,
-          );
       }
-      async function loadCloudConciliation() {
-        const status = $("#status");
-        status.className = "status loading";
-        status.innerHTML =
-          '<i class="status-spinner" aria-hidden="true"></i>Conectando ao Supabase para buscar a base atualizada…';
-        const client = window.A2M_SUPABASE_CLIENT,
-          session = await window.A2M_AUTH_READY;
-        if (!client || !session) {
-          status.className = "status bad";
-          status.textContent =
-            "Acesse pelo portal e entre com seu login para consultar a base compartilhada.";
-          return;
-        }
-        status.className = "status loading";
-        status.innerHTML =
-          '<i class="status-spinner" aria-hidden="true"></i>Buscando a conciliação mais recente no Supabase…';
+      async function loadCloudConciliation(client) {
         const { data: imports, error } = await client
           .from("reconciliation_imports")
           .select("id,source_file")
           .eq("status", "ready")
           .order("created_at", { ascending: false })
           .limit(1);
-        if (error) {
-          status.className = "status bad";
-          status.textContent =
-            "Não foi possível consultar a base. Verifique a conexão e o schema do Supabase.";
-          return;
-        }
-        if (!imports?.length) {
-          status.className = "status";
-          status.textContent =
-            "Nenhuma base publicada no Supabase. Selecione um arquivo para iniciar a conciliação.";
-          return;
-        }
-        status.className = "status loading";
-        status.innerHTML =
-          '<i class="status-spinner" aria-hidden="true"></i>Base encontrada: carregando os registros mais recentes…';
+        if (error) throw error;
+        if (!imports?.length) return false;
         let result = [],
           start = 0,
           hasBalanceColumn = true;
@@ -2578,13 +2540,7 @@
             hasBalanceColumn = false;
             continue;
           }
-          if (error) {
-            status.className = "status bad";
-            status.textContent =
-              "Não foi possível carregar os registros da base: " +
-              error.message;
-            return;
-          }
+          if (error) throw error;
           result.push(...(data || []));
           if (!data || data.length < 1000) break;
           start += 1000;
@@ -2620,85 +2576,92 @@
         populateColumnDropdowns();
         save();
         render();
-        $("#fileInfo").textContent =
-          "Conciliação conectada · " +
+        $("#fileInfoBase").hidden = false;
+        $("#fileInfoBase").textContent =
+          "Última carga · " +
           imports[0].source_file +
           " · " +
           data.length +
           " itens";
-        status.className = "status";
-        status.textContent =
-          "Base atualizada agora pelo Supabase · " +
-          new Date().toLocaleString("pt-BR") +
-          " · dados compartilhados pelo portal A2M.";
+        return true;
       }
+      const pendingRows = new Map();
+      let syncError;
       async function syncCloudRow(r) {
         if (!r.cloudId) return;
-        const client = window.A2M_SUPABASE_CLIENT,
-          session = await window.A2M_AUTH_READY;
-        if (!client || !session) return;
-        const { error } = await client
-          .from("reconciliation_items")
-          .update({
-            physical_quantity: r.physical,
-            has_physical: r.hasPhysical,
-            justification: r.justification || null,
-            status: cloudStatus(r),
-            updated_at: r.updatedAt || new Date().toISOString(),
-          })
-          .eq("id", r.cloudId);
-        if (error) {
-          $("#status").textContent =
-            "Alteração salva neste navegador, mas não sincronizou: " +
-            error.message;
-          $("#status").className = "status bad";
-        } else $("#status").textContent = "Conferência salva no portal A2M.";
-      }
-      $("#upload").onchange = async (e) => {
-        const f = e.target.files[0];
-        if (!f) return;
-        try {
-          let records,
-            sources = [];
-          if (f.name.toLowerCase().endsWith(".csv"))
-            records = parseCSV(await f.text()).map((r, i) => normalize(r, i));
-          else {
-            if (!window.XLSX)
-              throw Error(
-                "Biblioteca Excel não carregou. Verifique sua conexão e tente novamente.",
-              );
-            const buf = await f.arrayBuffer(),
-              wb = XLSX.read(buf, { type: "array", cellDates: true });
-            ({ records, sources } = importWorkbook(wb));
+        const client = window.A2M_SUPABASE_CLIENT;
+        if (!pendingRows.size) syncError = null;
+        setStatus(actionStatus, "Salvando conferência no banco de dados…", "busy");
+        const values = {
+          physical_quantity: r.physical,
+          has_physical: r.hasPhysical,
+          justification: r.justification || null,
+          status: cloudStatus(r),
+          updated_at: r.updatedAt || new Date().toISOString(),
+        };
+        const previous = pendingRows.get(r.cloudId);
+        const operation = (async () => {
+          try {
+            await previous;
+            const session = await window.A2M_AUTH_READY;
+            if (!client || !session) throw new Error("Sessão indisponível.");
+            const { data, error } = await client.from("reconciliation_items")
+              .update(values).eq("id", r.cloudId).select("id").maybeSingle();
+            if (error || !data) throw error || new Error("Item não encontrado na base compartilhada.");
+          } catch (error) {
+            syncError = error;
           }
-          const recordKey = (r) => [r.date, r.warehouse, r.id].join("|"),
-            prior = new Map(data.map((r) => [recordKey(r), r]));
-          records = records.map(calc);
-          records.forEach((r) => {
-            const old = prior.get(recordKey(r));
-            if (old) {
-              r.physical = old.physical;
-              r.hasPhysical = old.hasPhysical;
-              r.justification = old.justification;
-            }
-          });
-          await publishConciliation(records, f.name);
-          data = records;
-          updateWarehouses();
-          populateColumnDropdowns();
-          save();
-          render();
-          $("#fileInfo").textContent =
-            `${f.name} · ${data.length} itens em ${sources.length || 1} aba(s) de conciliação${sources.length ? ": " + sources.join(", ") : ""}.`;
-          $("#status").textContent =
-            "Base publicada no Supabase e compartilhada entre os logins.";
-          $("#status").className = "status";
-        } catch (err) {
-          $("#status").textContent = err.message;
-          $("#status").className = "status bad";
+        })();
+        pendingRows.set(r.cloudId, operation);
+        await operation;
+        if (pendingRows.get(r.cloudId) === operation) pendingRows.delete(r.cloudId);
+        if (pendingRows.size) return;
+        if (syncError) {
+          console.error("Falha ao sincronizar conferência", syncError);
+          setStatus(actionStatus, "A alteração ficou na tela. A sincronização falhou. Edite o item novamente para tentar de novo.", "error");
+        } else {
+          setStatus(actionStatus, "Conferência salva no portal A2M.", "success");
         }
-        e.target.value = "";
-      };
+      }
+      bindUpload(upload, uploadStatus, async (f, progress) => {
+        let records,
+          sources = [];
+        if (f.name.toLowerCase().endsWith(".csv"))
+          records = parseCSV(await f.text()).map((r, i) => normalize(r, i));
+        else {
+          if (!window.XLSX)
+            throw Error(
+              "Biblioteca Excel não carregou. Verifique sua conexão e tente novamente.",
+            );
+          const buf = await f.arrayBuffer(),
+            wb = XLSX.read(buf, { type: "array", cellDates: true });
+          ({ records, sources } = importWorkbook(wb));
+        }
+        const recordKey = (r) => [r.date, r.warehouse, r.id].join("|"),
+          prior = new Map(data.map((r) => [recordKey(r), r]));
+        records = records.map(calc);
+        records.forEach((r) => {
+          const old = prior.get(recordKey(r));
+          if (old) {
+            r.physical = old.physical;
+            r.hasPhysical = old.hasPhysical;
+            r.justification = old.justification;
+          }
+        });
+        if (!records.length) throw new Error("O arquivo não contém itens de conciliação válidos.");
+        progress("Enviando os itens para o banco de dados…");
+        await publishConciliation(records, f.name, progress);
+        progress("Base publicada. Atualizando o painel de Conciliação…");
+        data = records;
+        updateWarehouses();
+        populateColumnDropdowns();
+        save();
+        render();
+        $("#fileInfoBase").hidden = false;
+        $("#fileInfoBase").textContent =
+          `${f.name} · ${data.length} itens em ${sources.length || 1} aba(s) de conciliação${sources.length ? ": " + sources.join(", ") : ""}.`;
+        return "Base de Conciliação publicada com sucesso.";
+      });
       $("#rows").addEventListener("change", (e) => {
         const pi = e.target.dataset.physical;
         if (pi === undefined) return;
@@ -2803,19 +2766,28 @@
         );
       $("#restoreBtn").onclick = () => $("#restore").click();
       $("#restore").onchange = async (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const button = $("#restoreBtn");
+        button.disabled = true;
+        setStatus(actionStatus, "Lendo o backup JSON…", "busy");
         try {
-          const b = JSON.parse(await e.target.files[0].text());
+          const b = JSON.parse(await file.text());
           if (!Array.isArray(b.items)) throw Error("Backup inválido.");
           data = b.items;
+          $("#fileInfoBase").hidden = false;
+          $("#fileInfoBase").textContent = "Backup local · " + data.length + " itens";
           updateWarehouses();
+          populateColumnDropdowns();
           save();
           render();
-          $("#status").textContent = `Backup restaurado: ${data.length} itens.`;
-        } catch (x) {
-          $("#status").textContent = x.message;
-          $("#status").className = "status bad";
+          setStatus(actionStatus, "Backup restaurado neste navegador. " + data.length + " itens.", "success");
+        } catch (error) {
+          setStatus(actionStatus, "Não foi possível restaurar o backup. " + error.message, "error");
+        } finally {
+          e.target.value = "";
+          button.disabled = false;
         }
-        e.target.value = "";
       };
       function download(name, content, type) {
         const a = document.createElement("a");
@@ -2875,9 +2847,8 @@
           updateWarehouses();
           populateColumnDropdowns();
           render();
-          $("#fileInfo").textContent =
-            "Selecione Excel (.xlsx/.xls) ou CSV com as colunas ID Sistema e Estoque Sistema.";
-          $("#status").textContent = "Dados locais apagados.";
+          $("#fileInfoBase").hidden = true;
+          setStatus(actionStatus, "Dados locais apagados.", "success");
         }
       };
       try {
@@ -2888,14 +2859,30 @@
           updateWarehouses();
           populateColumnDropdowns();
           render();
-          $("#fileInfo").textContent =
+          $("#fileInfoBase").hidden = false;
+          $("#fileInfoBase").textContent =
             `Dados locais temporários · ${data.length} itens.`;
         }
       } catch (e) {
-        $("#status").textContent =
-          "Não foi possível recuperar a base local; use o backup JSON.";
+        setStatus(actionStatus, "Não foi possível recuperar a base local. Use o backup JSON.", "error");
       }
-      loadCloudConciliation();
+      async function startUpload() {
+        try {
+          const session = await window.A2M_AUTH_READY;
+          const client = window.A2M_SUPABASE_CLIENT;
+          if (!session || !client) return;
+          const admin = await canPublish(client, session);
+          setStatus(uploadStatus, "Consultando a base de Conciliação no banco de dados…", "busy");
+          const loaded = await loadCloudConciliation(client);
+          upload.disabled = !admin;
+          const access = admin ? "" : " Somente administradores podem publicar.";
+          setStatus(uploadStatus, (loaded ? "Base carregada." : "Nenhuma base publicada.") + access, loaded ? "success" : "idle");
+        } catch (error) {
+          console.error("Falha ao carregar a base", error);
+          setStatus(uploadStatus, "Não foi possível carregar a Conciliação. Atualize a página para tentar novamente.", "error");
+        }
+      }
+      startUpload();
     </script>
   </body>
 </html>

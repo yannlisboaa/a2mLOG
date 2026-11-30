@@ -5,173 +5,27 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#101aa8" />
     <title>KPIs de Estoque | A2M</title>
-    <link rel="stylesheet" href="./assets/sistema.css" />
     <style>
       :root {
-        --kpi-blue: #101aa8;
-        --kpi-ink: #14244f;
-        --kpi-muted: #687492;
-        --kpi-line: #dce2ef;
-        --kpi-bg: #f4f6fb;
+        --kpi-blue: var(--a2m-blue);
+        --kpi-ink: var(--a2m-ink);
+        --kpi-muted: var(--a2m-muted);
+        --kpi-line: var(--a2m-line);
         --kpi-green: #16845b;
         --kpi-red: #c44351;
         --kpi-amber: #ad7410;
       }
-      * {
-        box-sizing: border-box;
-      }
-      body {
-        margin: 0;
-        background: var(--kpi-bg) !important;
-        color: var(--kpi-ink);
-        font:
-          14px Inter,
-          "Segoe UI",
-          Arial,
-          sans-serif;
-      }
-      .shell {
-        max-width: 1600px;
-        margin: auto;
-        padding: 22px 24px 30px;
-      }
-      .page-head {
-        display: flex;
-        align-items: flex-end;
-        justify-content: space-between;
-        gap: 16px;
-        margin: 4px 0 18px;
-      }
-      .page-head h1 {
-        margin: 0;
-        color: #101d63;
-        font-size: 28px;
-        letter-spacing: -0.4px;
-      }
-      .page-head p {
-        margin: 6px 0 0;
-        color: var(--kpi-muted);
-      }
-      .update {
-        display: flex;
-        align-items: center;
-        gap: 10px;
-        flex-wrap: wrap;
-      }
-      .file-input {
-        display: none;
-      }
-      .btn {
-        border: 1px solid var(--kpi-blue);
-        border-radius: 7px;
-        background: var(--kpi-blue);
-        color: white;
-        padding: 10px 14px;
-        font: inherit;
-        font-weight: 700;
-        font-size: 12px;
-        cursor: pointer;
-      }
-      .btn.secondary {
-        background: #fff;
-        color: var(--kpi-blue);
-      }
-      .btn:disabled {
-        opacity: 0.55;
-        cursor: wait;
-      }
-      .source {
-        font-size: 11px;
-        color: var(--kpi-muted);
-        text-align: right;
-      }
       .filters {
         display: grid;
-        grid-template-columns: repeat(5, minmax(150px, 1fr));
-        gap: 12px;
-        padding: 15px;
-        background: #fff;
-        border: 1px solid var(--kpi-line);
-        border-radius: 10px;
-        box-shadow: 0 3px 12px #1726530b;
+        grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
       }
-      .field label {
-        display: block;
-        margin-bottom: 6px;
-        color: #526383;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 0.65px;
-        text-transform: uppercase;
-      }
-      .field select {
-        width: 100%;
-        height: 38px;
-        border: 1px solid #d4dced;
-        border-radius: 6px;
-        padding: 0 10px;
-        background: white;
-        color: var(--kpi-ink);
-        font: inherit;
-        font-size: 13px;
-      }
+      .field label {display:block;margin-bottom:6px}
+      .field select {width:100%;height:38px}
       .cards {
-        display: grid;
-        grid-template-columns: repeat(5, minmax(0, 1fr));
-        gap: 12px;
-        margin: 14px 0;
-      }
-      .card,
-      .panel {
-        background: #fff;
-        border: 1px solid var(--kpi-line);
-        border-radius: 10px;
-        box-shadow: 0 3px 12px #1726530b;
-      }
-      .card {
-        position: relative;
-        min-height: 105px;
-        padding: 15px 17px;
-        overflow: hidden;
-      }
-      .card:before {
-        position: absolute;
-        inset: 0 auto 0 0;
-        width: 4px;
-        background: var(--kpi-blue);
-        content: "";
-      }
-      .card:nth-child(2):before {
-        background: #289b75;
-      }
-      .card:nth-child(3):before {
-        background: #4168c8;
-      }
-      .card:nth-child(4):before {
-        background: #818fc5;
-      }
-      .card:nth-child(5):before {
-        background: #6b72a2;
-      }
-      .card small {
-        display: block;
-        color: #5d6d8c;
-        font-size: 11px;
-        font-weight: 700;
-      }
-      .card strong {
-        display: block;
-        margin-top: 10px;
-        color: #101d63;
-        font-size: 22px;
-        letter-spacing: -0.4px;
-      }
-      .card em {
-        display: block;
-        margin-top: 4px;
-        color: #8290aa;
-        font-size: 10px;
-        font-style: normal;
+        display:grid;
+        grid-template-columns:repeat(5,minmax(0,1fr));
+        gap:12px;
+        margin:14px 0;
       }
       .content-grid {
         display: grid;
@@ -179,55 +33,14 @@
         gap: 12px;
         margin: 12px 0;
       }
-      .panel {
-        min-width: 0;
-        padding: 16px;
-      }
-      .panel h2 {
-        margin: 0 0 12px;
-        color: #26375e;
-        font-size: 15px;
-        font-weight: 750;
-      }
       .table-scroll {
         max-height: min(62vh, 680px);
         overflow: auto;
         border: 1px solid #e4e8f0;
         border-radius: 7px;
       }
-      table {
-        width: 100%;
-        border-collapse: collapse;
-        white-space: nowrap;
-        font-size: 11px;
-      }
-      thead {
-        position: sticky;
-        top: 0;
-        z-index: 1;
-        background: #111f75;
-        color: #fff;
-      }
-      th,
-      td {
-        padding: 9px 10px;
-        border-bottom: 1px solid #e5e8ef;
-        text-align: left;
-      }
-      th {
-        font-size: 10px;
-        font-weight: 700;
-      }
-      td.num,
-      th.num {
-        text-align: right;
-      }
-      tbody tr:nth-child(even) {
-        background: #f7f8fc;
-      }
-      tbody tr:hover {
-        background: #edf1fb;
-      }
+      table {white-space:nowrap}
+      .a2m-table thead {position:sticky;top:0;z-index:1}
       .pill {
         display: inline-block;
         padding: 4px 7px;
@@ -299,19 +112,6 @@
         font-size: 10px;
         line-height: 1.5;
       }
-      .status-line {
-        min-height: 18px;
-        margin-top: 8px;
-        color: var(--kpi-green);
-        font-size: 11px;
-      }
-      .status-line.error {
-        color: var(--kpi-red);
-      }
-      .loading {
-        opacity: 0.65;
-        pointer-events: none;
-      }
       @media (max-width: 1000px) {
         .cards {
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -324,21 +124,12 @@
         }
       }
       @media (max-width: 650px) {
-        .shell {
-          padding: 16px 12px 24px;
-        }
         .page-head {
           align-items: flex-start;
           flex-direction: column;
         }
         .page-head h1 {
           font-size: 24px;
-        }
-        .update {
-          width: 100%;
-        }
-        .source {
-          text-align: left;
         }
         .filters {
           grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -348,26 +139,18 @@
           grid-template-columns: repeat(2, minmax(0, 1fr));
           gap: 8px;
         }
-        .card {
-          min-height: 95px;
-          padding: 12px;
-        }
-        .card strong {
-          font-size: 19px;
-        }
         .lower-grid {
           grid-template-columns: 1fr;
-        }
-        .panel {
-          padding: 13px;
         }
         .table-scroll {
           max-height: 55vh;
         }
       }
     </style>
+    <link rel="stylesheet" href="./assets/sistema.css" />
   </head>
   <body data-auth="required">
+    <div class="a2m-auth-loading" role="status" data-feedback="busy">Validando sua sessão no portal…</div>
     <header class="system-bar">
       <div class="system-brand">
         <img
@@ -380,34 +163,28 @@
       <nav class="system-nav" aria-label="Navegação principal">
         <a href="./portal.html">Visão geral</a>
         <a href="./conciliacao-estoque.html">Conciliação</a>
-        <a class="active" href="./kpis-estoque.html">KPIs Estoque</a>
+        <a class="active" href="./kpis-estoque.html" aria-current="page">KPIs Estoque</a>
         <a href="./shelf-life.html">Shelf-Life</a>
         <a href="./tms.html">Operação TMS</a>
         <a href="./despesas-operacionais.html">Despesas operacionais</a>
         <button type="button" data-signout>Sair</button>
       </nav>
     </header>
-    <main class="shell">
-      <section class="page-head">
+    <main class="shell a2m-shell">
+      <section class="page-head a2m-upload-head">
         <div>
           <h1>KPIs de Estoque</h1>
           <p>Giro, cobertura e valor armazenado por produto e armazém.</p>
         </div>
-        <div class="update">
-          <input
-            id="upload"
-            class="file-input"
-            type="file"
-            accept=".xlsx,.xls"
-          />
-          <label class="btn" for="upload">Atualizar base Excel</label>
-          <button id="reset" class="btn secondary" type="button">
-            Limpar filtros
-          </button>
-          <div class="source" id="source">Conectando ao Supabase…</div>
+        <div class="a2m-upload">
+          <label for="upload">Carregar base de KPIs</label>
+          <input id="upload" type="file" accept=".xlsx,.xls" aria-describedby="source" disabled>
+          <p class="a2m-upload-hint" id="source">Formatos: XLSX, XLS.</p>
+          <p class="a2m-upload-hint" id="sourceBase" hidden></p>
+          <p class="a2m-feedback" id="uploadStatus" role="status" aria-live="polite" aria-atomic="true" data-feedback="busy">Consultando permissões…</p>
         </div>
       </section>
-      <section class="filters" aria-label="Filtros">
+      <section class="filters a2m-filters" aria-label="Filtros">
         <div class="field">
           <label for="warehouse">Armazém</label>
           <select id="warehouse">
@@ -438,56 +215,57 @@
             <option value="">Todos</option>
           </select>
         </div>
+        <button id="reset" class="btn secondary" type="button">Limpar filtros</button>
       </section>
       <section class="cards">
-        <article class="card">
+        <article class="card a2m-metric">
           <small>Valor Armazenado</small>
           <strong id="kpiValue">—</strong>
           <em>Valor de estoque no recorte</em>
         </article>
-        <article class="card">
+        <article class="card a2m-metric">
           <small>Cobertura de Estoque</small>
           <strong id="kpiCoverage">—</strong>
           <em>Dias, ponderados pela venda em 30 dias</em>
         </article>
-        <article class="card">
+        <article class="card a2m-metric">
           <small>Estoque Atual</small>
           <strong id="kpiStock">—</strong>
           <em>Unidades disponíveis</em>
         </article>
-        <article class="card">
+        <article class="card a2m-metric">
           <small>SKUs Ativos</small>
           <strong id="kpiSkus">—</strong>
           <em>Produtos com estoque positivo</em>
         </article>
-        <article class="card">
+        <article class="card a2m-metric">
           <small>Armazéns Ativos</small>
           <strong id="kpiWarehouses">—</strong>
           <em>Unidades com estoque positivo</em>
         </article>
       </section>
       <section class="lower-grid">
-        <article class="panel">
+        <article class="panel a2m-panel">
           <h2>Valor Armazenado por Fabricante</h2>
           <div class="bars" id="byManufacturer"></div>
         </article>
-        <article class="panel">
+        <article class="panel a2m-panel">
           <h2>Valor Armazenado por Giro</h2>
           <div class="bars" id="byTurnover"></div>
         </article>
-        <article class="panel">
+        <article class="panel a2m-panel">
           <h2>Valor Armazenado por Armazém</h2>
           <div class="bars" id="byWarehouse"></div>
         </article>
-        <article class="panel">
+        <article class="panel a2m-panel">
           <h2>Valor Armazenado por Subgrupo</h2>
           <div class="bars" id="bySegment"></div>
         </article>
       </section>
-      <section class="panel table-panel">
+      <section class="panel table-panel a2m-panel">
         <h2>Produtos em estoque</h2>
-        <div class="table-scroll">
-          <table>
+        <div class="table-scroll a2m-table-scroll">
+          <table class="a2m-table">
             <thead>
               <tr>
                 <th>ID Produto</th>
@@ -507,7 +285,6 @@
             </tbody>
           </table>
         </div>
-        <div class="status-line" id="message"></div>
       </section>
       <p class="footnote">
         Fonte: abas “Estoque Geral” e “Valor Armazenado” da planilha KPI Giro de
@@ -519,6 +296,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./assets/supabase-config.js"></script>
+    <script src="./assets/feedback.js"></script>
     <script src="./assets/auth.js"></script>
     <script>
       const $ = (id) => document.getElementById(id),
@@ -858,14 +636,10 @@
         fillSelect("warehouse", WAREHOUSES);
         render();
       }
-      async function connect() {
-        await window.A2M_AUTH_READY;
-        client = window.A2M_SUPABASE_CLIENT;
-        const {
-          data: { session: s },
-        } = await client.auth.getSession();
-        session = s;
-        if (!session) throw Error("Entre no portal para acessar o painel.");
+      const { setStatus, bindUpload, canPublish } = window.A2M_FEEDBACK;
+      const upload = $("upload");
+      const uploadStatus = $("uploadStatus");
+      async function loadBase() {
         const { data: imports, error } = await client
           .from("stock_kpi_imports")
           .select("id,source_file,created_at")
@@ -875,9 +649,9 @@
         if (error) throw error;
         if (!imports?.length) {
           DATA = [];
-          $("source").textContent = "Nenhuma base publicada";
+          $("sourceBase").hidden = true;
           filters();
-          return;
+          return false;
         }
         let result = [],
           start = 0;
@@ -895,25 +669,13 @@
           start += 1000;
         }
         DATA = result;
-        $("source").textContent =
+        $("sourceBase").hidden = false;
+        $("sourceBase").textContent =
           `${imports[0].source_file} · ${new Date(imports[0].created_at).toLocaleDateString("pt-BR")} · ${numFmt.format(DATA.length)} produtos`;
         filters();
+        return true;
       }
-      async function uploadWorkbook(file) {
-        if (!client || !session)
-          throw Error("Não foi possível conectar ao Supabase.");
-        if (
-          session.user?.app_metadata?.role !== "admin" &&
-          session.user?.user_metadata?.role !== "admin"
-        ) {
-          const { data: profile } = await client
-            .from("profiles")
-            .select("role")
-            .eq("id", session.user.id)
-            .maybeSingle();
-          if (profile?.role !== "admin")
-            throw Error("Somente um administrador pode atualizar a base.");
-        }
+      async function uploadWorkbook(file, progress) {
         if (!window.XLSX)
           throw Error(
             "A biblioteca de leitura de Excel não carregou. Verifique a conexão com a internet.",
@@ -923,6 +685,8 @@
             cellDates: true,
           }),
           records = parseWorkbook(wb, file.name);
+        if (!records.length) throw new Error("A planilha não contém produtos válidos.");
+        progress("Enviando os produtos para o banco de dados…");
         const { data: imp, error: impErr } = await client
           .from("stock_kpi_imports")
           .insert({
@@ -947,16 +711,24 @@
               .insert(batch);
             if (error) throw error;
           }
+          progress("Publicando a nova base de KPIs…");
           const { error: readyErr } = await client
             .from("stock_kpi_imports")
             .update({ status: "ready" })
-            .eq("id", imp.id);
+            .eq("id", imp.id).select("id").single();
           if (readyErr) throw readyErr;
         } catch (e) {
-          await client.from("stock_kpi_imports").delete().eq("id", imp.id);
+          await client.from("stock_kpi_imports").delete().eq("id", imp.id).eq("status", "importing");
           throw Error(`A atualização não foi publicada. ${e.message}`);
         }
-        await connect();
+        progress("Base publicada. Carregando os indicadores atualizados…");
+        try {
+          await loadBase();
+        } catch (error) {
+          console.error("Falha ao recarregar os KPIs", error);
+          throw new Error("A base foi publicada. Atualize a página para consultar os KPIs.");
+        }
+        return "Base de KPIs publicada com sucesso.";
       }
       [
         "warehouse",
@@ -975,30 +747,24 @@
         ].forEach((id) => ($(id).value = ""));
         render();
       });
-      $("upload").addEventListener("change", async (e) => {
-        const f = e.target.files?.[0];
-        if (!f) return;
-        $("message").textContent = "Enviando a base para o Supabase…";
-        $("message").className = "status-line";
-        document.body.classList.add("loading");
+      bindUpload(upload, uploadStatus, uploadWorkbook);
+      async function start() {
         try {
-          await uploadWorkbook(f);
-          $("message").textContent = "Base atualizada e publicada com sucesso.";
-        } catch (err) {
-          $("message").textContent = err.message;
-          $("message").className = "status-line error";
-        } finally {
-          e.target.value = "";
-          document.body.classList.remove("loading");
+          session = await window.A2M_AUTH_READY;
+          client = window.A2M_SUPABASE_CLIENT;
+          if (!session || !client) return;
+          const admin = await canPublish(client, session);
+          setStatus(uploadStatus, "Consultando a base de KPIs no banco de dados…", "busy");
+          const loaded = await loadBase();
+          upload.disabled = !admin;
+          const access = admin ? "" : " Somente administradores podem publicar.";
+          setStatus(uploadStatus, (loaded ? "Base de KPIs carregada." : "Nenhuma base de KPIs publicada.") + access, loaded ? "success" : "idle");
+        } catch (error) {
+          console.error("Falha ao carregar os KPIs", error);
+          setStatus(uploadStatus, "Não foi possível carregar os KPIs. Atualize a página para tentar novamente.", "error");
         }
-      });
-      connect().catch((e) => {
-        $("source").textContent = "Falha ao conectar";
-        $("message").textContent = e.message;
-        $("message").className = "status-line error";
-        DATA = [];
-        filters();
-      });
+      }
+      start();
     </script>
   </body>
 </html>

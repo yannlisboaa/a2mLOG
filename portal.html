@@ -5,7 +5,6 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#101aa8" />
     <title>Portal A2M | a2mLOG</title>
-    <link rel="stylesheet" href="./assets/sistema.css" />
     <style>
       * {
         box-sizing: border-box;
@@ -143,8 +142,10 @@
         }
       }
     </style>
+    <link rel="stylesheet" href="./assets/sistema.css" />
   </head>
   <body data-page="portal" data-auth="required">
+    <div class="a2m-auth-loading" role="status" data-feedback="busy">Validando sua sessão no portal…</div>
     <header class="system-bar">
       <div class="system-brand">
         <img
@@ -155,7 +156,7 @@
         />
       </div>
       <nav class="system-nav" aria-label="Navegação principal">
-        <a class="active" href="./index.html">Visão geral</a
+        <a class="active" href="./portal.html" aria-current="page">Visão geral</a
         ><a href="./conciliacao-estoque.html">Conciliação</a
         ><a href="./kpis-estoque.html">KPIs Estoque</a
         ><a href="./shelf-life.html">Shelf-Life</a
@@ -164,20 +165,20 @@
         ><button type="button" data-signout>Sair</button>
       </nav>
     </header>
-    <main>
-      <section class="hero">
+    <main class="a2m-shell">
+      <section class="hero a2m-upload-head">
         <div class="welcome-copy">
           <span class="welcome-kicker">Portal logístico A2M</span>
           <h1 id="welcomeTitle" aria-live="polite">Bem-vindo ao portal</h1>
           <p id="welcomeMessage">Seus painéis de operação estão reunidos em um só lugar. Escolha um módulo para começar.</p>
           <p class="welcome-date"><time id="welcomeDate"></time></p>
         </div>
-        <aside class="welcome-status" aria-label="Status da sessão">
+        <aside class="welcome-status a2m-panel" aria-label="Status da sessão">
           <span class="welcome-status-icon" aria-hidden="true">✓</span>
           <span><strong>Acesso seguro</strong><small>Sessão autenticada</small></span>
         </aside>
       </section>
-      <section class="modules-toolbar" aria-label="Ferramentas dos painéis">
+      <section class="modules-toolbar a2m-filters" aria-label="Ferramentas dos painéis">
         <div class="modules-heading">
           <h2>Painéis disponíveis</h2>
           <p id="moduleCount" role="status" aria-live="polite">5 módulos disponíveis</p>
@@ -189,7 +190,7 @@
         </label>
       </section>
       <section class="modules" id="moduleList" aria-label="Painéis logísticos">
-        <a class="module" href="./conciliacao-estoque.html"
+        <a class="module a2m-metric" href="./conciliacao-estoque.html"
           ><span class="icon">✓</span>
           <h2>Conciliação de Estoque</h2>
           <p>
@@ -197,7 +198,7 @@
             armazém.
           </p>
           <span class="open">Abrir módulo →</span></a
-        ><a class="module" href="./shelf-life.html"
+        ><a class="module a2m-metric" href="./shelf-life.html"
           ><span class="icon">⌛</span>
           <h2>Shelf-Life</h2>
           <p>
@@ -205,14 +206,14 @@
             relatórios por período.
           </p>
           <span class="open">Abrir módulo →</span></a
-        ><a class="module" href="./kpis-estoque.html"
+        ><a class="module a2m-metric" href="./kpis-estoque.html"
           ><span class="icon">▥</span>
           <h2>KPIs de Estoque</h2>
           <p>
             Acompanhe valor armazenado, cobertura, giro e estoque por armazém.
           </p>
           <span class="open">Abrir módulo →</span></a
-        ><a class="module" href="./tms.html"
+        ><a class="module a2m-metric" href="./tms.html"
           ><span class="icon">⇢</span>
           <h2>Operação TMS</h2>
           <p>
@@ -221,7 +222,7 @@
           </p>
           <span class="open">Abrir módulo →</span></a
         >
-        <a class="module" href="./despesas-operacionais.html">
+        <a class="module a2m-metric" href="./despesas-operacionais.html">
           <span class="icon">R$</span>
           <h2>Despesas operacionais</h2>
           <p>Acompanhe custos, desvios e solicitações de autorização.</p>

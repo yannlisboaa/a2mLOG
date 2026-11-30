@@ -3,20 +3,13 @@
     <head>
         <meta charset="utf-8">
         <meta name="viewport" content="width=device-width,initial-scale=1">
-        <meta name="theme-color" content="#1f3c66">
+        <meta name="theme-color" content="#101aa8">
         <title>Operação TMS | Portal A2M</title>
-        <link rel="stylesheet" href="./assets/sistema.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/maplibre-gl/5.6.2/maplibre-gl.css">
     <style>
         *{box-sizing:border-box}
         body{margin:0}
         .wrap{max-width:1440px;margin:30px auto;padding:0 24px 40px}
-        .head{display:flex;justify-content:space-between;align-items:flex-start;gap:20px;margin-bottom:20px}
-        .head h1{margin:0;color:var(--a2m-deep);font-size:28px}
-        .head p{color:var(--a2m-muted);margin:7px 0 0}
-        .upload{background:white;border:1px solid var(--a2m-line);padding:14px 16px;border-radius:12px;box-shadow:var(--a2m-shadow);min-width:300px}
-        .upload label{font-weight:700;color:var(--a2m-deep);display:block;margin-bottom:8px}
-        .upload input{max-width:100%;font:inherit}
         .hint{font-size:11px;color:var(--a2m-muted);margin-top:7px}
         .filters,.card{background:#fff;border:1px solid var(--a2m-line);border-radius:12px;box-shadow:var(--a2m-shadow)}
         .filters{display:flex;gap:12px;align-items:end;flex-wrap:wrap;padding:14px;margin-bottom:16px}
@@ -43,8 +36,6 @@
         .charts .chart:first-child{grid-column:span 2}}@media(max-width:650px){.system-bar{height:auto;flex-wrap:wrap}
         .system-nav{width:100%;margin:0;justify-content:flex-start}
         .wrap{padding:0 14px 30px;margin:22px auto}
-        .head{display:block}
-        .upload{margin-top:16px;min-width:0}
         .grid{grid-template-columns:repeat(2,1fr)}
         .charts,.lower{grid-template-columns:1fr}
         .charts .chart:first-child{grid-column:auto}
@@ -52,8 +43,10 @@
         .status{margin-left:0;width:100%}}
         .map-note{font-size:11px;color:var(--a2m-muted);margin:8px 0 0;line-height:1.5}.map-legend{min-width:180px}.map-legend-scale-labels{display:flex;justify-content:space-between;gap:24px;margin-top:4px;white-space:nowrap}.map-section-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:10px}.map-section-head h2{margin-bottom:3px}.map-section-head .hint{margin:0}.map-metrics{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}.map-metric{min-width:104px;padding:8px 11px;border:1px solid #e3eaf2;border-radius:9px;background:#f8fafc}.map-metric span{display:block;color:var(--a2m-muted);font-size:10px;font-weight:700}.map-metric strong{display:block;margin-top:3px;color:var(--a2m-blue);font-size:18px}.map-footer{display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,300px);gap:16px;align-items:start;margin-top:8px}.map-top-neighborhoods{padding:10px 12px;border:1px solid #e7edf4;border-radius:9px;background:#fafbfd}.map-top-neighborhoods>strong{display:block;color:var(--a2m-deep);font-size:11px;margin-bottom:6px}.map-rank-list{display:grid;gap:3px}.map-rank-item{display:flex;justify-content:space-between;align-items:center;gap:8px;width:100%;padding:6px 5px;border:0;border-radius:5px;background:transparent;text-align:left;color:var(--a2m-ink);font:inherit;font-size:11px;cursor:pointer}.map-rank-item:hover,.map-rank-item:focus-visible{background:#eaf1fa;outline:none}.map-rank-item span:last-child{color:var(--a2m-blue);font-weight:700;white-space:nowrap}.map-empty{color:var(--a2m-muted);font-size:10px}@media(max-width:700px){.map-section-head{display:block}.map-metrics{justify-content:flex-start;margin-top:10px}.map-footer{grid-template-columns:1fr}}
     </style>
+  <link rel="stylesheet" href="./assets/sistema.css" />
 </head>
 <body data-page="tms" data-auth="required">
+    <div class="a2m-auth-loading" role="status" data-feedback="busy">Validando sua sessão no portal…</div>
     <header class="system-bar">
         <div class="system-brand">
             <img class="brand-logo" src="./assets/a2m-logo-horizontal.svg" alt="A2M Distribuidora" style="max-width:150px">
@@ -62,22 +55,25 @@
             <a href="./portal.html">Visão geral</a>
             <a href="./conciliacao-estoque.html">Conciliação</a>
             <a href="./kpis-estoque.html">KPIs Estoque</a><a href="./shelf-life.html">Shelf-Life</a>
-            <a class="active" href="./tms.html">Operação TMS</a>
+            <a class="active" href="./tms.html" aria-current="page">Operação TMS</a>
             <a href="./despesas-operacionais.html">Despesas operacionais</a>
             <button type="button" data-signout>Sair</button>
         </nav>
     </header>
-    <main class="wrap">
-        <section class="head">
+    <main class="wrap a2m-shell">
+        <section class="a2m-upload-head">
             <div>
                 <h1>Operação TMS</h1>
                 <p>Entregas, produtividade e cumprimento de prazo por período, centro de distribuição e entregador.</p>
             </div>
-            <div class="upload">
-                <label for="file">Carregar relatório TMS</label>
-                <input id="file" type="file" accept=".xlsx,.xls,.csv" disabled>
-                <div class="hint" id="fileInfo">Verificando sua sessão, perfil de acesso e estrutura TMS…</div>
-            </div></section><section class="filters">
+            <div class="a2m-upload">
+              <label for="file">Carregar relatório TMS</label>
+              <input id="file" type="file" accept=".xlsx,.xls,.csv" aria-describedby="fileInfo" disabled>
+              <p class="a2m-upload-hint" id="fileInfo">Formatos: XLSX, XLS, CSV.</p>
+              <p class="a2m-upload-hint" id="fileInfoBase" hidden></p>
+              <p class="a2m-feedback" id="uploadStatus" role="status" aria-live="polite" aria-atomic="true" data-feedback="busy">Consultando permissões…</p>
+            </div>
+        </section><section class="filters a2m-filters">
                 <div class="field">
                     <label for="start">Data inicial</label>
                     <input id="start" type="date">
@@ -106,85 +102,85 @@
                         <option value="">Todos</option>
                     </select>
                 </div>
-                <button class="btn" id="clear">Limpar filtros</button>
-                <span class="status" id="status">Carregue um arquivo para iniciar.</span>
+                <button class="btn secondary" id="clear">Limpar filtros</button>
+                <span class="status" id="status">Aguardando os pedidos…</span>
             </section>
             <div id="dashboard" hidden>
                 <section class="grid">
-                    <article class="card metric">
+                    <article class="card metric a2m-metric">
                         <span class="label">Pedidos no período</span>
                         <strong id="mTotal">—</strong>
                         <small id="mTotalNote">—</small>
                     </article>
-                    <article class="card metric">
+                    <article class="card metric a2m-metric">
                         <span class="label">Concluídos</span>
                         <strong id="mDone">—</strong>
                         <small id="mDoneNote">Entregues + retirados</small>
                     </article>
-                    <article class="card metric">
+                    <article class="card metric a2m-metric">
                         <span class="label">% de entregas no prazo</span>
                         <strong id="mSla">—</strong>
                         <small id="mSlaNote">No prazo ÷ entregas com prazo classificado</small>
                     </article>
-                    <article class="card metric">
+                    <article class="card metric a2m-metric">
                         <span class="label">Em aberto / em rota</span>
                         <strong id="mOpen">—</strong>
                         <small id="mOpenNote">Pedidos ainda não concluídos</small>
                     </article>
-                    <article class="card metric">
+                    <article class="card metric a2m-metric">
                         <span class="label">Tempo médio de entrega</span>
                         <strong id="mDeliveryTime">—</strong>
                         <small id="mDeliveryTimeNote">Início de rota até finalização</small>
                     </article>
-                    <article class="card metric">
+                    <article class="card metric a2m-metric">
                         <span class="label">Inclusão até faturamento</span>
                         <strong id="mInclusionBilling">—</strong>
                     <small id="mInclusionBillingNote">Requer data/hora de faturamento no relatório</small>
                     </article>
-                    <article class="card metric">
+                    <article class="card metric a2m-metric">
                         <span class="label">Faturamento até separação</span>
                         <strong id="mBillingSeparation">—</strong>
                     <small id="mBillingSeparationNote">Requer data/hora de faturamento e de separação</small>
                     </article>
                 </section>
                 <section class="charts">
-                    <article class="card chart">
+                    <article class="card chart a2m-panel">
                         <h2>Volume diário e conclusão</h2>
                         <div class="canvas">
                             <canvas id="daily"></canvas>
                         </div>
                     </article>
-                    <article class="card chart">
+                    <article class="card chart a2m-panel">
                         <h2>Status dos pedidos</h2>
                         <div class="canvas">
                             <canvas id="states"></canvas>
                         </div>
                     </article>
-                    <article class="card chart">
+                    <article class="card chart a2m-panel">
                         <h2>Prazo das entregas</h2>
                         <div class="canvas">
                             <canvas id="sla"></canvas>
                         </div>
                     </article>
                 </section>
-                <section class="card table-card map-card" style="margin-bottom:16px">
+                <section class="card table-card map-card a2m-panel" style="margin-bottom:16px">
                     <div class="map-section-head"><div><h2>Mapa de calor de entregas por bairro</h2><p class="hint">Passe o cursor ou toque em uma área para ver os detalhes do bairro.</p></div><div class="map-metrics" role="group" aria-label="Resumo do mapa"><div class="map-metric"><span>Entregas mapeadas</span><strong id="mapMappedCount">0</strong></div><div class="map-metric"><span>Bairros com volume</span><strong id="mapNeighborhoodCount">0</strong></div><div class="map-metric"><span>Cobertura do filtro</span><strong id="mapCoverage">0%</strong></div></div></div>
                     <div id="deliveryMap" role="img" aria-label="Mapa de calor das entregas agrupadas por bairro, com alfinetes nos CDs A2M"></div>
                     <div class="map-footer"><p class="map-note" id="mapNote">O calor mostra entregas agrupadas por bairro; os alfinetes identificam os CDs da empresa. O filtro de CD afeta os dois.</p><aside class="map-top-neighborhoods"><strong>Top bairros por entregas</strong><div id="mapTopNeighborhoods" class="map-rank-list"><span class="map-empty">Carregue os dados para ver os bairros.</span></div></aside></div>
                 </section>
-                <details class="card table-card process-times-card" open style="margin-bottom:16px">
+                <details class="card table-card process-times-card a2m-panel" open style="margin-bottom:16px">
                     <summary class="process-times-summary"><strong>Tempos calculados por pedido</strong><span>Expandir tabela</span></summary>
                     <div class="process-times-content">
                         <p class="hint">Os valores seguem os filtros selecionados. O cálculo usa os horários da base; quando os horários de faturamento ou separação não existirem no arquivo, a célula fica sem valor.</p>
                         <div class="process-time-tabs" role="tablist" aria-label="Tipo de atendimento dos pedidos"><button id="timeTabDelivery" class="process-time-tab" type="button" role="tab" aria-selected="true">Entrega <span id="timeCountDelivery">0</span></button><button id="timeTabPickup" class="process-time-tab" type="button" role="tab" aria-selected="false">Retirada <span id="timeCountPickup">0</span></button></div>
-                        <div class="time-table-toolbar"><label>Buscar<input id="timeTableSearch" type="search" placeholder="Pedido, CD ou entregador"></label><label>Linhas por página<select id="timePageSize"><option>10</option><option>25</option><option>50</option></select></label><button class="btn" id="timeClearFilters" type="button">Limpar filtros</button><button class="btn" id="timeExport" type="button">Exportar CSV</button><span id="timeTableSummary" class="hint"></span><div class="time-pages"><button class="btn" id="timePrev" type="button" aria-label="Página anterior">Anterior</button><span id="timePageSummary" class="hint"></span><button class="btn" id="timeNext" type="button" aria-label="Próxima página">Próxima</button></div></div>
-                        <div class="time-table-wrap"><table class="table time-table"><thead id="timeTableHead"></thead><tbody id="processTimeRows"></tbody></table></div>
+                        <div class="time-table-toolbar a2m-controls"><label>Buscar<input id="timeTableSearch" type="search" placeholder="Pedido, CD ou entregador"></label><label>Linhas por página<select id="timePageSize"><option>10</option><option>25</option><option>50</option></select></label><button class="btn" id="timeClearFilters" type="button">Limpar filtros</button><button class="btn" id="timeExport" type="button">Exportar CSV</button><span id="timeTableSummary" class="hint"></span><div class="time-pages"><button class="btn" id="timePrev" type="button" aria-label="Página anterior">Anterior</button><span id="timePageSummary" class="hint"></span><button class="btn" id="timeNext" type="button" aria-label="Próxima página">Próxima</button></div></div>
+                        <div class="time-table-wrap a2m-table-scroll"><table class="table time-table a2m-table"><thead id="timeTableHead"></thead><tbody id="processTimeRows"></tbody></table></div>
                     </div>
                 </details>
                 <section class="lower">
-                    <article class="card table-card">
+                    <article class="card table-card a2m-panel">
                         <h2>Melhores entregadores</h2>
-                        <table class="table">
+                        <table class="table a2m-table">
                             <thead>
                                 <tr>
                                     <th>Posição</th>
@@ -202,9 +198,9 @@
                             Ranking por taxa no prazo; desempate por volume. Amostras abaixo de 10 entregas classificadas ficam identificadas e não concorrem ao destaque.
                         </div>
                     </article>
-                    <article class="card table-card">
+                    <article class="card table-card a2m-panel">
                         <h2>Operação por centro de distribuição</h2>
-                        <table class="table">
+                        <table class="table a2m-table">
                             <thead>
                                 <tr>
                                     <th>CD</th>
@@ -228,6 +224,7 @@
 </main>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./assets/supabase-config.js"></script>
+    <script src="./assets/feedback.js"></script>
     <script src="./assets/auth.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -236,7 +233,7 @@
 
 <script>
 const $=id=>document.getElementById(id);
-let DATA=[],charts={},IMPORT_ID=null,IS_ADMIN=false,deliveryMap=null,mapReady=false,heatSource=null,cdMarkers=[],pendingMapRows=[],mapNeighborhoodPoints=new Map(),hoveredNeighborhoodId=null,hoverPopup=null,selectedMapPopup=null,activeTimeType='ENTREGA',timeTableSearch='',timePage=1,timePageSize=10,timeColumnFilters={},timeFilterOptions={},timeSortKey='date',timeSortDirection='desc',timeOptionSearch={},openTimeFilter=null;
+let DATA=[],charts={},IS_ADMIN=false,deliveryMap=null,mapReady=false,heatSource=null,cdMarkers=[],pendingMapRows=[],mapNeighborhoodPoints=new Map(),hoveredNeighborhoodId=null,hoverPopup=null,selectedMapPopup=null,activeTimeType='ENTREGA',timeTableSearch='',timePage=1,timePageSize=10,timeColumnFilters={},timeFilterOptions={},timeSortKey='date',timeSortDirection='desc',timeOptionSearch={},openTimeFilter=null;
 const db=()=>window.A2M_SUPABASE_CLIENT;
 const norm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
 const REGION_POINTS={belem:{coords:[-1.4317152,-48.4636856],address:'Travessa Barão do Triunfo, 2635 · Belém/PA'},macapa:{coords:[0.040275,-51.054462],address:'Rua General Rondon, 1385 · Macapá/AP'},manaus:{coords:[-3.096619,-60.025690],address:'Avenida Djalma Batista, 735 · Manaus/AM'},rondonia:{coords:[-8.7300889,-63.8341028],address:'Rua Ernandes Índio, 6803 · Planalto, Porto Velho/RO'},santarem:{coords:[-2.4385,-54.6996],address:'Centro de distribuição — posição aproximada'}};
@@ -284,7 +281,7 @@ function showMean(valueId,noteId,result,emptyNote){$(valueId).textContent=result
 function geoCoordinates(feature){const points=[];function visit(value){if(!Array.isArray(value))return;if(value.length>=2&&typeof value[0]==='number'&&typeof value[1]==='number'){points.push([value[0],value[1]]);return}value.forEach(visit)}visit(feature?.geometry?.coordinates);return points}
 function featureBounds(feature){const points=geoCoordinates(feature);if(!points.length)return null;let west=Infinity,south=Infinity,east=-Infinity,north=-Infinity;for(const [lng,lat] of points){west=Math.min(west,lng);south=Math.min(south,lat);east=Math.max(east,lng);north=Math.max(north,lat)}return {west,south,east,north,center:[(west+east)/2,(south+north)/2]}}
 function mapNeighborhoodPopup(properties){return `<strong>${h(properties.bairro||'Bairro')}</strong><div style="margin-top:4px">${fmt(properties.orders||0)} entregas · ${fmt(properties.share||0)}% do volume mapeado</div><div style="margin-top:2px;color:#61748d">${h(properties.municipio||'Município não identificado')}</div>`}
-function initDeliveryMap(){const node=$('deliveryMap');if(!node)return;if(!window.maplibregl){$('mapNote').textContent='O mapa requer conexão à internet para carregar a biblioteca cartográfica.';return}if(!window.A2M_BAIRROS_GEOJSON?.features?.length){$('mapNote').textContent='Os limites de bairros não foram carregados.';return}deliveryMap=new maplibregl.Map({container:node,style:'https://tiles.openfreemap.org/styles/positron',center:[-54.5,-1.8],zoom:4,attributionControl:{compact:false,customAttribution:'© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap'}});deliveryMap.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-left');deliveryMap.on('load',()=>{mapReady=true;const empty={type:'FeatureCollection',features:[]};deliveryMap.addSource('delivery-heat',{type:'geojson',data:empty});deliveryMap.addSource('mapped-neighborhoods',{type:'geojson',data:empty});deliveryMap.addLayer({id:'mapped-neighborhoods-fill',type:'fill',source:'mapped-neighborhoods',paint:{'fill-color':'#1f3c66','fill-opacity':['case',['boolean',['feature-state','hover'],false],.2,.006],'fill-outline-color':['case',['boolean',['feature-state','hover'],false],'#1f3c66','rgba(31,60,102,.22)']}});deliveryMap.addLayer({id:'delivery-heat',type:'heatmap',source:'delivery-heat',maxzoom:15,paint:{'heatmap-weight':['get','weight'],'heatmap-intensity':['interpolate',['linear'],['zoom'],0,.9,9,1.35],'heatmap-radius':['interpolate',['linear'],['zoom'],3,45,6,78,9,110,12,135,15,150],'heatmap-opacity':.8,'heatmap-color':['interpolate',['linear'],['heatmap-density'],0,'rgba(44,123,182,0)',.06,'#2c7bb6',.16,'#69b6d5',.3,'#ffffbf',.46,'#fdae61',.66,'#e34a33',.86,'#b30000',1,'#7f0000']}});hoverPopup=new maplibregl.Popup({closeButton:false,closeOnClick:false,maxWidth:'260px'});selectedMapPopup=new maplibregl.Popup({closeButton:true,closeOnClick:true,maxWidth:'260px'});deliveryMap.on('mousemove','mapped-neighborhoods-fill',event=>{const feature=event.features?.[0];if(!feature)return;if(hoveredNeighborhoodId!==null&&hoveredNeighborhoodId!==feature.id)deliveryMap.setFeatureState({source:'mapped-neighborhoods',id:hoveredNeighborhoodId},{hover:false});hoveredNeighborhoodId=feature.id;deliveryMap.setFeatureState({source:'mapped-neighborhoods',id:feature.id},{hover:true});deliveryMap.getCanvas().style.cursor='pointer';hoverPopup.setLngLat(event.lngLat).setHTML(mapNeighborhoodPopup(feature.properties)).addTo(deliveryMap);hoverPopup.getElement().style.pointerEvents='none'});deliveryMap.on('mouseleave','mapped-neighborhoods-fill',()=>{if(hoveredNeighborhoodId!==null)deliveryMap.setFeatureState({source:'mapped-neighborhoods',id:hoveredNeighborhoodId},{hover:false});hoveredNeighborhoodId=null;deliveryMap.getCanvas().style.cursor='';hoverPopup.remove()});deliveryMap.on('click','mapped-neighborhoods-fill',event=>{const feature=event.features?.[0];if(feature)selectedMapPopup.setLngLat(event.lngLat).setHTML(mapNeighborhoodPopup(feature.properties)).addTo(deliveryMap)});deliveryMap.addControl({onAdd(){const box=document.createElement('div');box.className='maplibregl-ctrl map-legend';box.innerHTML='<strong>Concentração de entregas</strong><div style="width:100%;height:9px;margin:7px 0 0;background:linear-gradient(90deg,#2c7bb6,#69b6d5,#ffffbf,#fdae61,#e34a33,#7f0000);border-radius:6px"></div><div class="map-legend-scale-labels"><span>Menor</span><span>Maior</span></div><div style="margin-top:7px;padding-top:6px;border-top:1px solid #e3eaf2"><span style="display:inline-block;width:10px;height:10px;border-radius:50% 50% 50% 0;background:#1f3c66;transform:rotate(-45deg);margin-right:5px"></span>CD A2M</div>';return box},onRemove(){}} ,'bottom-left');updateDeliveryMap(pendingMapRows);deliveryMap.resize()});deliveryMap.on('error',event=>{if(!mapReady){$('mapNote').textContent='Não foi possível carregar o mapa OpenStreetMap. Confira a conexão e tente atualizar a página.';console.warn('Falha ao carregar OpenFreeMap',event?.error)}})}function updateDeliveryMap(rows){pendingMapRows=rows||[];if(!deliveryMap||!mapReady||!deliveryMap.getSource('delivery-heat')||!deliveryMap.getSource('mapped-neighborhoods'))return;const features=window.A2M_BAIRROS_GEOJSON?.features||[],counts=new Map(),matchedFeatures=new Map();let noBairro=0,noCity=0,outside=0,unmatched=0,mapped=0;for(const r of pendingMapRows){if(norm(r.type||r.service_type)!=='entrega')continue;const bairro=String(r.bairro??'').trim();if(!bairro){noBairro++;continue}let city=municipalityKey(r.municipality);if(['naoinformado','naoidentificado','desconhecido','rondonia'].includes(city))city='';if(!city){const cdCity=regionKey(r.cd||r.region);if(cdCity==='rondonia'){const matches=features.filter(f=>norm(f.properties.UF).includes('rondonia')&&neighborhoodKey(f.properties.BAIRRO)===neighborhoodKey(bairro)),cities=[...new Set(matches.map(f=>municipalityKey(f.properties.MUNICIPIO)))];if(cities.length===1)city=cities[0];else{if(matches.length)noCity++;else unmatched++;continue}}else city=COMPANY_CDS.includes(cdCity)||cdCity==='santarem'?cdCity:''}if(!city){noCity++;continue}const cityFeatures=features.filter(f=>municipalityKey(f.properties.MUNICIPIO)===city);if(!cityFeatures.length){outside++;continue}const feature=resolveNeighborhood(city,bairro,cityFeatures);if(!feature){unmatched++;continue}const key=city+'|'+neighborhoodKey(feature.properties.BAIRRO);counts.set(key,(counts.get(key)||0)+1);matchedFeatures.set(key,feature);mapped++}const maxCount=Math.max(1,...counts.values()),heatFeatures=[],areaFeatures=[],bounds=new maplibregl.LngLatBounds();mapNeighborhoodPoints.clear();let featureId=0;for(const [key,count] of counts){const feature=matchedFeatures.get(key),area=featureBounds(feature);if(!area)continue;const bairro=String(feature.properties.BAIRRO||key.split('|')[1]),municipio=municipalityName(key.split('|')[0]),share=mapped?Math.round(count/mapped*1000)/10:0,properties={bairro,municipio,orders:count,share};heatFeatures.push({type:'Feature',geometry:{type:'Point',coordinates:area.center},properties:{weight:Math.max(.12,Math.sqrt(count/maxCount)),...properties}});areaFeatures.push({type:'Feature',id:featureId,geometry:feature.geometry,properties:{...feature.properties,...properties}});mapNeighborhoodPoints.set(key,{center:area.center,properties});featureId++;bounds.extend([area.west,area.south]);bounds.extend([area.east,area.north])}deliveryMap.getSource('delivery-heat').setData({type:'FeatureCollection',features:heatFeatures});deliveryMap.getSource('mapped-neighborhoods').setData({type:'FeatureCollection',features:areaFeatures});const deliveryTotal=pendingMapRows.filter(r=>norm(r.type||r.service_type)==='entrega').length;$('mapMappedCount').textContent=fmt(mapped);$('mapNeighborhoodCount').textContent=fmt(counts.size);$('mapCoverage').textContent=deliveryTotal?pct(mapped,deliveryTotal):'—';const top=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR')).slice(0,5);$('mapTopNeighborhoods').innerHTML=top.length?top.map(([key,count])=>{const info=mapNeighborhoodPoints.get(key);return `<button type="button" class="map-rank-item" data-map-neighborhood="${h(key)}" title="Centralizar no mapa"><span>${h(info.properties.bairro)} · ${h(info.properties.municipio)}</span><span>${fmt(count)} · ${pct(count,mapped)}</span></button>`}).join(''):'<span class="map-empty">Nenhum bairro com entregas mapeadas neste filtro.</span>';cdMarkers.forEach(marker=>marker.remove());cdMarkers=[];const selectedCd=$('cd')?.value||'',selectedKey=regionKey(selectedCd),pinKeys=selectedCd?(COMPANY_CDS.includes(selectedKey)?[selectedKey]:[]):COMPANY_CDS;for(const key of pinKeys){const info=REGION_POINTS[key];if(!info)continue;const element=document.createElement('div');element.className='a2m-cd-marker';element.innerHTML='<svg viewBox="0 0 30 42" width="30" height="42" aria-hidden="true"><path d="M15 1C7.3 1 1 7.2 1 14.8 1 25 15 41 15 41s14-16 14-26.2C29 7.2 22.7 1 15 1z" fill="#1f3c66" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>';const marker=new maplibregl.Marker({element,anchor:'bottom'}).setLngLat([info.coords[1],info.coords[0]]).setPopup(new maplibregl.Popup({offset:26}).setHTML(`<strong>CD ${h(municipalityName(key))} · A2M</strong><br>${h(info.address)}`)).addTo(deliveryMap);cdMarkers.push(marker);bounds.extend([info.coords[1],info.coords[0]])}if(!bounds.isEmpty()){if(selectedCd&&pinKeys.length===1&&!heatFeatures.length)deliveryMap.flyTo({center:[REGION_POINTS[pinKeys[0]].coords[1],REGION_POINTS[pinKeys[0]].coords[0]],zoom:10.5,duration:0});else deliveryMap.fitBounds(bounds,{padding:40,maxZoom:selectedCd?12:6,duration:0})}const pickups=pendingMapRows.filter(r=>norm(r.type||r.service_type)==='retirada').length;$('mapNote').textContent=`${fmt(mapped)} entregas mapeadas em ${fmt(counts.size)} bairros · ${fmt(noBairro)} sem bairro · ${fmt(noCity)} sem município/CD reconhecido · ${fmt(outside)} fora da malha disponível · ${fmt(unmatched)} nomes não reconhecidos. ${fmt(pinKeys.length)} alfinetes de CD exibidos; retiradas fora do calor${pickups?` (${fmt(pickups)} no filtro)`:''}. Passe o cursor ou clique em um bairro para consultar o volume. O calor usa centros aproximados de bairros, nunca endereços individuais. ${noBairro&&!mapped?'A carga atual no Supabase não tem bairro preenchido; publique novamente o relatório com a coluna Bairro para atualizar o mapa.':''} Mapa: OpenStreetMap via OpenFreeMap.`;setTimeout(()=>deliveryMap?.resize(),0)}async function allRows(table,importId){let acc=[],from=0;while(true){let {data,error}=await db().from(table).select('*').eq('import_id',importId).order('id').range(from,from+999);if(error)throw error;acc.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}return acc}async function loadImport(){let {data:imports,error}=await db().from('tms_imports').select('id,source_file,created_at').eq('status','ready').order('created_at',{ascending:false}).limit(1);if(error)throw error;if(!imports?.length){$('status').textContent='Nenhuma carga TMS publicada no Supabase.';return}IMPORT_ID=imports[0].id;DATA=await allRows('tms_orders',IMPORT_ID);DATA=DATA.map(r=>({...r,date:r.delivery_date,type:r.service_type,flag:r.deadline_flag,priority:r.priority||'',courier:r.courier||'Não informado',status:r.status||'Não informado',cd:r.cd||'Não informado',region:r.region||r.cd||null,region_latitude:r.region_latitude,region_longitude:r.region_longitude,bairro:r.bairro??r.neighborhood??r.delivery_neighborhood??r.bairro_entrega??null,time:r.service_seconds||0}));let dates=DATA.map(r=>r.date).sort();if(dates.length){$('start').value=dates[0];$('end').value=dates.at(-1)}setSelect('cd',[...new Set(DATA.map(r=>r.cd))].sort());updateCourierFilter();$('fileInfo').textContent=`Última carga: ${imports[0].source_file} · ${fmt(DATA.length)} pedidos`;render()}
+function initDeliveryMap(){const node=$('deliveryMap');if(!node)return;if(!window.maplibregl){$('mapNote').textContent='O mapa requer conexão à internet para carregar a biblioteca cartográfica.';return}if(!window.A2M_BAIRROS_GEOJSON?.features?.length){$('mapNote').textContent='Os limites de bairros não foram carregados.';return}deliveryMap=new maplibregl.Map({container:node,style:'https://tiles.openfreemap.org/styles/positron',center:[-54.5,-1.8],zoom:4,attributionControl:{compact:false,customAttribution:'© OpenStreetMap contributors · © OpenMapTiles · OpenFreeMap'}});deliveryMap.addControl(new maplibregl.NavigationControl({showCompass:false}),'top-left');deliveryMap.on('load',()=>{mapReady=true;const empty={type:'FeatureCollection',features:[]};deliveryMap.addSource('delivery-heat',{type:'geojson',data:empty});deliveryMap.addSource('mapped-neighborhoods',{type:'geojson',data:empty});deliveryMap.addLayer({id:'mapped-neighborhoods-fill',type:'fill',source:'mapped-neighborhoods',paint:{'fill-color':'#1f3c66','fill-opacity':['case',['boolean',['feature-state','hover'],false],.2,.006],'fill-outline-color':['case',['boolean',['feature-state','hover'],false],'#1f3c66','rgba(31,60,102,.22)']}});deliveryMap.addLayer({id:'delivery-heat',type:'heatmap',source:'delivery-heat',maxzoom:15,paint:{'heatmap-weight':['get','weight'],'heatmap-intensity':['interpolate',['linear'],['zoom'],0,.9,9,1.35],'heatmap-radius':['interpolate',['linear'],['zoom'],3,45,6,78,9,110,12,135,15,150],'heatmap-opacity':.8,'heatmap-color':['interpolate',['linear'],['heatmap-density'],0,'rgba(44,123,182,0)',.06,'#2c7bb6',.16,'#69b6d5',.3,'#ffffbf',.46,'#fdae61',.66,'#e34a33',.86,'#b30000',1,'#7f0000']}});hoverPopup=new maplibregl.Popup({closeButton:false,closeOnClick:false,maxWidth:'260px'});selectedMapPopup=new maplibregl.Popup({closeButton:true,closeOnClick:true,maxWidth:'260px'});deliveryMap.on('mousemove','mapped-neighborhoods-fill',event=>{const feature=event.features?.[0];if(!feature)return;if(hoveredNeighborhoodId!==null&&hoveredNeighborhoodId!==feature.id)deliveryMap.setFeatureState({source:'mapped-neighborhoods',id:hoveredNeighborhoodId},{hover:false});hoveredNeighborhoodId=feature.id;deliveryMap.setFeatureState({source:'mapped-neighborhoods',id:feature.id},{hover:true});deliveryMap.getCanvas().style.cursor='pointer';hoverPopup.setLngLat(event.lngLat).setHTML(mapNeighborhoodPopup(feature.properties)).addTo(deliveryMap);hoverPopup.getElement().style.pointerEvents='none'});deliveryMap.on('mouseleave','mapped-neighborhoods-fill',()=>{if(hoveredNeighborhoodId!==null)deliveryMap.setFeatureState({source:'mapped-neighborhoods',id:hoveredNeighborhoodId},{hover:false});hoveredNeighborhoodId=null;deliveryMap.getCanvas().style.cursor='';hoverPopup.remove()});deliveryMap.on('click','mapped-neighborhoods-fill',event=>{const feature=event.features?.[0];if(feature)selectedMapPopup.setLngLat(event.lngLat).setHTML(mapNeighborhoodPopup(feature.properties)).addTo(deliveryMap)});deliveryMap.addControl({onAdd(){const box=document.createElement('div');box.className='maplibregl-ctrl map-legend';box.innerHTML='<strong>Concentração de entregas</strong><div style="width:100%;height:9px;margin:7px 0 0;background:linear-gradient(90deg,#2c7bb6,#69b6d5,#ffffbf,#fdae61,#e34a33,#7f0000);border-radius:6px"></div><div class="map-legend-scale-labels"><span>Menor</span><span>Maior</span></div><div style="margin-top:7px;padding-top:6px;border-top:1px solid #e3eaf2"><span style="display:inline-block;width:10px;height:10px;border-radius:50% 50% 50% 0;background:#1f3c66;transform:rotate(-45deg);margin-right:5px"></span>CD A2M</div>';return box},onRemove(){}} ,'bottom-left');updateDeliveryMap(pendingMapRows);deliveryMap.resize()});deliveryMap.on('error',event=>{if(!mapReady){$('mapNote').textContent='Não foi possível carregar o mapa OpenStreetMap. Confira a conexão e tente atualizar a página.';console.warn('Falha ao carregar OpenFreeMap',event?.error)}})}function updateDeliveryMap(rows){pendingMapRows=rows||[];if(!deliveryMap||!mapReady||!deliveryMap.getSource('delivery-heat')||!deliveryMap.getSource('mapped-neighborhoods'))return;const features=window.A2M_BAIRROS_GEOJSON?.features||[],counts=new Map(),matchedFeatures=new Map();let noBairro=0,noCity=0,outside=0,unmatched=0,mapped=0;for(const r of pendingMapRows){if(norm(r.type||r.service_type)!=='entrega')continue;const bairro=String(r.bairro??'').trim();if(!bairro){noBairro++;continue}let city=municipalityKey(r.municipality);if(['naoinformado','naoidentificado','desconhecido','rondonia'].includes(city))city='';if(!city){const cdCity=regionKey(r.cd||r.region);if(cdCity==='rondonia'){const matches=features.filter(f=>norm(f.properties.UF).includes('rondonia')&&neighborhoodKey(f.properties.BAIRRO)===neighborhoodKey(bairro)),cities=[...new Set(matches.map(f=>municipalityKey(f.properties.MUNICIPIO)))];if(cities.length===1)city=cities[0];else{if(matches.length)noCity++;else unmatched++;continue}}else city=COMPANY_CDS.includes(cdCity)||cdCity==='santarem'?cdCity:''}if(!city){noCity++;continue}const cityFeatures=features.filter(f=>municipalityKey(f.properties.MUNICIPIO)===city);if(!cityFeatures.length){outside++;continue}const feature=resolveNeighborhood(city,bairro,cityFeatures);if(!feature){unmatched++;continue}const key=city+'|'+neighborhoodKey(feature.properties.BAIRRO);counts.set(key,(counts.get(key)||0)+1);matchedFeatures.set(key,feature);mapped++}const maxCount=Math.max(1,...counts.values()),heatFeatures=[],areaFeatures=[],bounds=new maplibregl.LngLatBounds();mapNeighborhoodPoints.clear();let featureId=0;for(const [key,count] of counts){const feature=matchedFeatures.get(key),area=featureBounds(feature);if(!area)continue;const bairro=String(feature.properties.BAIRRO||key.split('|')[1]),municipio=municipalityName(key.split('|')[0]),share=mapped?Math.round(count/mapped*1000)/10:0,properties={bairro,municipio,orders:count,share};heatFeatures.push({type:'Feature',geometry:{type:'Point',coordinates:area.center},properties:{weight:Math.max(.12,Math.sqrt(count/maxCount)),...properties}});areaFeatures.push({type:'Feature',id:featureId,geometry:feature.geometry,properties:{...feature.properties,...properties}});mapNeighborhoodPoints.set(key,{center:area.center,properties});featureId++;bounds.extend([area.west,area.south]);bounds.extend([area.east,area.north])}deliveryMap.getSource('delivery-heat').setData({type:'FeatureCollection',features:heatFeatures});deliveryMap.getSource('mapped-neighborhoods').setData({type:'FeatureCollection',features:areaFeatures});const deliveryTotal=pendingMapRows.filter(r=>norm(r.type||r.service_type)==='entrega').length;$('mapMappedCount').textContent=fmt(mapped);$('mapNeighborhoodCount').textContent=fmt(counts.size);$('mapCoverage').textContent=deliveryTotal?pct(mapped,deliveryTotal):'—';const top=[...counts.entries()].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],'pt-BR')).slice(0,5);$('mapTopNeighborhoods').innerHTML=top.length?top.map(([key,count])=>{const info=mapNeighborhoodPoints.get(key);return `<button type="button" class="map-rank-item" data-map-neighborhood="${h(key)}" title="Centralizar no mapa"><span>${h(info.properties.bairro)} · ${h(info.properties.municipio)}</span><span>${fmt(count)} · ${pct(count,mapped)}</span></button>`}).join(''):'<span class="map-empty">Nenhum bairro com entregas mapeadas neste filtro.</span>';cdMarkers.forEach(marker=>marker.remove());cdMarkers=[];const selectedCd=$('cd')?.value||'',selectedKey=regionKey(selectedCd),pinKeys=selectedCd?(COMPANY_CDS.includes(selectedKey)?[selectedKey]:[]):COMPANY_CDS;for(const key of pinKeys){const info=REGION_POINTS[key];if(!info)continue;const element=document.createElement('div');element.className='a2m-cd-marker';element.innerHTML='<svg viewBox="0 0 30 42" width="30" height="42" aria-hidden="true"><path d="M15 1C7.3 1 1 7.2 1 14.8 1 25 15 41 15 41s14-16 14-26.2C29 7.2 22.7 1 15 1z" fill="#1f3c66" stroke="#fff" stroke-width="2"/><circle cx="15" cy="14" r="5" fill="#fff"/></svg>';const marker=new maplibregl.Marker({element,anchor:'bottom'}).setLngLat([info.coords[1],info.coords[0]]).setPopup(new maplibregl.Popup({offset:26}).setHTML(`<strong>CD ${h(municipalityName(key))} · A2M</strong><br>${h(info.address)}`)).addTo(deliveryMap);cdMarkers.push(marker);bounds.extend([info.coords[1],info.coords[0]])}if(!bounds.isEmpty()){if(selectedCd&&pinKeys.length===1&&!heatFeatures.length)deliveryMap.flyTo({center:[REGION_POINTS[pinKeys[0]].coords[1],REGION_POINTS[pinKeys[0]].coords[0]],zoom:10.5,duration:0});else deliveryMap.fitBounds(bounds,{padding:40,maxZoom:selectedCd?12:6,duration:0})}const pickups=pendingMapRows.filter(r=>norm(r.type||r.service_type)==='retirada').length;$('mapNote').textContent=`${fmt(mapped)} entregas mapeadas em ${fmt(counts.size)} bairros · ${fmt(noBairro)} sem bairro · ${fmt(noCity)} sem município/CD reconhecido · ${fmt(outside)} fora da malha disponível · ${fmt(unmatched)} nomes não reconhecidos. ${fmt(pinKeys.length)} alfinetes de CD exibidos; retiradas fora do calor${pickups?` (${fmt(pickups)} no filtro)`:''}. Passe o cursor ou clique em um bairro para consultar o volume. O calor usa centros aproximados de bairros, nunca endereços individuais. ${noBairro&&!mapped?'A carga atual no Supabase não tem bairro preenchido; publique novamente o relatório com a coluna Bairro para atualizar o mapa.':''} Mapa: OpenStreetMap via OpenFreeMap.`;setTimeout(()=>deliveryMap?.resize(),0)}async function allRows(table,importId){let acc=[],from=0;while(true){let {data,error}=await db().from(table).select('*').eq('import_id',importId).order('id').range(from,from+999);if(error)throw error;acc.push(...(data||[]));if(!data||data.length<1000)break;from+=1000}return acc}async function loadImport(){let {data:imports,error}=await db().from('tms_imports').select('id,source_file,created_at').eq('status','ready').order('created_at',{ascending:false}).limit(1);if(error)throw error;if(!imports?.length){$('status').textContent='Sem pedidos para exibir.';return false}DATA=await allRows('tms_orders',imports[0].id);if(!DATA.length)$('status').textContent='Sem pedidos para exibir.';DATA=DATA.map(r=>({...r,date:r.delivery_date,type:r.service_type,flag:r.deadline_flag,priority:r.priority||'',courier:r.courier||'Não informado',status:r.status||'Não informado',cd:r.cd||'Não informado',region:r.region||r.cd||null,region_latitude:r.region_latitude,region_longitude:r.region_longitude,bairro:r.bairro??r.neighborhood??r.delivery_neighborhood??r.bairro_entrega??null,time:r.service_seconds||0}));let dates=DATA.map(r=>r.date).sort();if(dates.length){$('start').value=dates[0];$('end').value=dates.at(-1)}setSelect('cd',[...new Set(DATA.map(r=>r.cd))].sort());updateCourierFilter();$('fileInfoBase').hidden=false;$('fileInfoBase').textContent=`Última carga: ${imports[0].source_file} · ${fmt(DATA.length)} pedidos`;render();return true}
 function tableRows(id,html,cols=5){$(id).innerHTML=html||`<tr><td colspan="${cols}">Sem dados para os filtros selecionados.</td></tr>`}
 const TIME_COLUMNS=[{key:'order_ref',label:'Pedido',value:r=>r.order_ref||'—'},{key:'date',label:'Data',value:r=>r.date||'—'},{key:'cd',label:'CD',value:r=>r.cd||'—'},{key:'courier',label:'Entregador',value:r=>activeTimeType==='RETIRADA'?'—':(r.courier||'Não informado')},{key:'inclusion',label:'Inclusão → faturamento',value:r=>durationLabel(rowDuration(r,'inclusion_to_billing_seconds','included_at','billed_at',null,'included_time','billed_time','inclusion_to_billing_clock_seconds'))},{key:'separation',label:'Faturamento → separação',value:r=>durationLabel(rowDuration(r,'billing_to_separation_seconds','billed_at','separated_at',null,'billed_time','separated_time','billing_to_separation_clock_seconds'))},{key:'delivery',label:'Tempo de entrega',value:r=>activeTimeType==='RETIRADA'?'Não se aplica':durationLabel(rowDuration(r,'delivery_seconds','route_started_at','finished_at','route_seconds'))}];
 function timeRowsForTable(rows){let result=rows.filter(r=>norm(r.type||r.service_type)===norm(activeTimeType));const needle=norm(timeTableSearch);if(needle)result=result.filter(r=>norm(TIME_COLUMNS.map(col=>col.value(r)).join(' ')).includes(needle));for(const col of TIME_COLUMNS){const selected=timeColumnFilters[col.key];if(selected?.size)result=result.filter(r=>selected.has(String(col.value(r))))}return result.sort((a,b)=>{const col=TIME_COLUMNS.find(c=>c.key===timeSortKey)||TIME_COLUMNS[1],av=String(col.value(a)),bv=String(col.value(b)),cmp=av.localeCompare(bv,'pt-BR',{numeric:true,sensitivity:'base'});return timeSortDirection==='asc'?cmp:-cmp})}
@@ -296,8 +293,44 @@ let byDay={};rows.forEach(r=>{if(!r.date)return;byDay[r.date]??={total:0,done:0}
 let rank=Object.entries(countBy(deliveries.filter(r=>norm(r.status)==='entregue'),r=>r.courier)).map(([name,total])=>{let rr=deliveries.filter(r=>norm(r.status)==='entregue'&&r.courier===name&&['noprazo','ematraso'].includes(norm(r.flag))),ok=rr.filter(r=>norm(r.flag)==='noprazo').length,timeValues=deliveries.filter(r=>norm(r.status)==='entregue'&&r.courier===name).map(r=>rowDuration(r,'delivery_seconds','route_started_at','finished_at','route_seconds')).filter(v=>v!==null&&v!==undefined&&v!==''&&Number.isFinite(Number(v))&&Number(v)>=0).map(Number),avg=timeValues.length?timeValues.reduce((sum,value)=>sum+value,0)/timeValues.length:null;return {name,total,ok,den:rr.length,avg,timeCount:timeValues.length}}).sort((x,y)=>(y.den>=10?1:0)-(x.den>=10?1:0)||(y.den?y.ok/y.den:0)-(x.den?x.ok/x.den:0)||y.total-x.total);tableRows('courierRows',rank.map((x,i)=>`<tr><td>${i+1}</td><td>${h(x.name)}${x.den<10?' <span class="hint">(amostra pequena)</span>':''}</td><td>${fmt(x.total)}</td><td>${fmt(x.ok)} / ${fmt(x.den)}</td><td>${pct(x.ok,x.den)}</td><td>${durationLabel(x.avg)}${x.timeCount?`<div class="hint">${fmt(x.timeCount)} com tempo</div>`:''}</td></tr>`).join(''),6);
 let cds=[...new Set(rows.map(r=>r.cd))].sort();tableRows('cdRows',cds.map(x=>{let rr=rows.filter(r=>r.cd===x);return `<tr><td>${h(x)}</td><td>${fmt(rr.length)}</td><td>${fmt(rr.filter(r=>r.type==='ENTREGA').length)}</td><td>${fmt(rr.filter(r=>r.type==='RETIRADA').length)}</td><td>${fmt(rr.filter(r=>!['entregue','retirado','ajustecomercial'].includes(norm(r.status))).length)}</td></tr>`}).join(''),5);}
 
-async function loadFile(f){let records=[];if(f.name.toLowerCase().endsWith('.csv')){let wb=XLSX.read(await f.text(),{type:'string'});records=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null})}else{let wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),sheet=wb.SheetNames.find(n=>norm(n)==='pedidos')||wb.SheetNames[0];records=XLSX.utils.sheet_to_json(wb.Sheets[sheet],{defval:null})}return records.map(parse).filter(r=>r.order_ref&&r.delivery_date&&r.service_type)}async function uploadFile(f){if(!IS_ADMIN)throw Error('Somente administradores podem publicar uma nova base TMS.');let rows=await loadFile(f);if(!rows.length)throw Error('Não encontrei registros válidos com ID PEDIDO DELTAZE, DATA ENTREGA e TIPO DE ATENDIMENTO.');let user=(await db().auth.getUser()).data.user;let {data:imp,error}=await db().from('tms_imports').insert({source_file:f.name,status:'importing',uploaded_by:user.id}).select('id').single();if(error)throw error;IMPORT_ID=imp.id;try{let orders=rows.map(r=>({...r,id:crypto.randomUUID(),import_id:imp.id,uploaded_by:user.id}));for(let i=0;i<orders.length;i+=250){let {error:err}=await db().from('tms_orders').insert(orders.slice(i,i+250));if(err)throw err}let {error:publishErr}=await db().from('tms_imports').update({status:'ready'}).eq('id',imp.id);if(publishErr)throw publishErr;await loadImport()}catch(err){await db().from('tms_imports').delete().eq('id',imp.id);IMPORT_ID=null;throw err}}
-$('file').addEventListener('change',async e=>{let f=e.target.files[0];if(!f)return;$('status').textContent='Publicando relatório…';try{await uploadFile(f);$('fileInfo').textContent=`${f.name} · publicado no Supabase`}catch(err){alert('Não foi possível publicar a base: '+err.message);$('status').textContent='Falha na publicação.'}finally{e.target.value=''}});['start','end','tipo','entregador'].forEach(id=>$(id).addEventListener('change',render));$('cd').addEventListener('change',()=>{updateCourierFilter();render()});$('clear').addEventListener('click',()=>{if(!DATA.length)return;$('cd').value='';$('tipo').value='';$('entregador').value='';updateCourierFilter();let d=DATA.map(r=>r.date).sort();$('start').value=d[0];$('end').value=d.at(-1);render()});
+async function loadFile(f){let records=[];if(f.name.toLowerCase().endsWith('.csv')){let wb=XLSX.read(await f.text(),{type:'string'});records=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{defval:null})}else{let wb=XLSX.read(await f.arrayBuffer(),{type:'array',cellDates:true}),sheet=wb.SheetNames.find(n=>norm(n)==='pedidos')||wb.SheetNames[0];records=XLSX.utils.sheet_to_json(wb.Sheets[sheet],{defval:null})}return records.map(parse).filter(r=>r.order_ref&&r.delivery_date&&r.service_type)}const { setStatus, bindUpload, canPublish } = window.A2M_FEEDBACK;
+const uploadStatus = $('uploadStatus');
+let tmsSession;
+
+async function uploadFile(file, progress) {
+    if (!window.XLSX) throw new Error('A biblioteca de planilhas não carregou. Atualize a página e tente novamente.');
+    const rows = await loadFile(file);
+    if (!rows.length) throw new Error('Confira se o relatório contém ID PEDIDO DELTAZE, DATA ENTREGA e TIPO DE ATENDIMENTO.');
+    progress('Enviando os pedidos para o banco de dados…');
+    const uploaded_by = tmsSession.user.id;
+    const { data: imp, error } = await db().from('tms_imports')
+        .insert({ source_file: file.name, status: 'importing', uploaded_by }).select('id').single();
+    if (error) throw error;
+    try {
+        const orders = rows.map(row => ({ ...row, id: crypto.randomUUID(), import_id: imp.id, uploaded_by }));
+        for (let offset = 0; offset < orders.length; offset += 250) {
+            const { error: batchError } = await db().from('tms_orders').insert(orders.slice(offset, offset + 250));
+            if (batchError) throw batchError;
+        }
+        progress('Publicando a nova base TMS…');
+        const { error: publishError } = await db().from('tms_imports').update({ status: 'ready' }).eq('id', imp.id).select("id").single();
+        if (publishError) throw publishError;
+    } catch (error) {
+        await db().from('tms_imports').delete().eq('id', imp.id).eq('status', 'importing');
+        throw error;
+    }
+    progress('Base publicada. Carregando os pedidos atualizados…');
+    try {
+        await loadImport();
+    } catch (error) {
+        console.error('Falha ao recarregar a base TMS', error);
+        throw new Error('A base foi publicada. Atualize a página para consultar os pedidos.');
+    }
+    return 'Relatório TMS publicado com sucesso.';
+}
+
+bindUpload($('file'), uploadStatus, uploadFile);
+['start','end','tipo','entregador'].forEach(id=>$(id).addEventListener('change',render));$('cd').addEventListener('change',()=>{updateCourierFilter();render()});$('clear').addEventListener('click',()=>{if(!DATA.length)return;$('cd').value='';$('tipo').value='';$('entregador').value='';updateCourierFilter();let d=DATA.map(r=>r.date).sort();$('start').value=d[0];$('end').value=d.at(-1);render()});
 function redrawTimeTable(){const a=$('start').value,b=$('end').value,cd=$('cd').value,type=$('tipo').value,person=$('entregador').value,rows=DATA.filter(r=>(!a||r.date>=a)&&(!b||r.date<=b)&&(!cd||r.cd===cd)&&(!type||r.type===type)&&(!person||r.courier===person));renderTimeTable(rows)}
 document.addEventListener('input',event=>{const input=event.target.closest('[data-time-option-search]');if(!input)return;const key=input.dataset.timeOptionSearch,position=input.selectionStart,scrollTop=input.closest('.time-filter-menu')?.querySelector('.time-filter-options')?.scrollTop||0;timeOptionSearch[key]=input.value;redrawTimeTable();const next=document.querySelector(`[data-time-option-search="${CSS.escape(key)}"]`),list=next?.closest('.time-filter-menu')?.querySelector('.time-filter-options');if(list)list.scrollTop=scrollTop;next?.focus();next?.setSelectionRange(position,position)});
 $('timeTabDelivery').addEventListener('click',()=>{activeTimeType='ENTREGA';timePage=1;openTimeFilter=null;render()});$('timeTabPickup').addEventListener('click',()=>{activeTimeType='RETIRADA';timePage=1;openTimeFilter=null;render()});$('timeTableSearch').addEventListener('input',event=>{timeTableSearch=event.target.value;timePage=1;redrawTimeTable()});$('timePageSize').addEventListener('change',event=>{timePageSize=Number(event.target.value)||10;timePage=1;redrawTimeTable()});$('timeClearFilters').addEventListener('click',()=>{timeTableSearch='';timeColumnFilters={};timeOptionSearch={};timePage=1;openTimeFilter=null;$('timeTableSearch').value='';render()});$('timeExport').addEventListener('click',()=>{const a=$('start').value,b=$('end').value,cd=$('cd').value,type=$('tipo').value,person=$('entregador').value;exportTimeTable(DATA.filter(r=>(!a||r.date>=a)&&(!b||r.date<=b)&&(!cd||r.cd===cd)&&(!type||r.type===type)&&(!person||r.courier===person)))});$('timePrev').addEventListener('click',()=>{timePage=Math.max(1,timePage-1);redrawTimeTable()});$('timeNext').addEventListener('click',()=>{timePage++;redrawTimeTable()});
@@ -305,8 +338,26 @@ document.addEventListener('click',event=>{const sort=event.target.closest('[data
 document.getElementById('mapTopNeighborhoods')?.addEventListener('click',event=>{const button=event.target.closest('[data-map-neighborhood]');if(!button||!deliveryMap)return;const item=mapNeighborhoodPoints.get(button.dataset.mapNeighborhood);if(!item)return;const coordinates=[item.center[0],item.center[1]];deliveryMap.flyTo({center:coordinates,zoom:12,duration:450});selectedMapPopup?.setLngLat(coordinates).setHTML(mapNeighborhoodPopup(item.properties)).addTo(deliveryMap)});
 window.addEventListener('resize',positionTimeFilterMenu);window.addEventListener('scroll',positionTimeFilterMenu,true);document.querySelector('.process-times-card')?.addEventListener('toggle',event=>{const label=event.currentTarget.querySelector('.process-times-summary span');if(label)label.textContent=event.currentTarget.open?'Recolher tabela':'Expandir tabela'});
 initDeliveryMap();
-function showStartupError(stage,error){const detail=[error?.code,error?.message||String(error||'Erro sem detalhe')].filter(Boolean).join(' · ');$('status').dataset.state='error';$('status').textContent=stage+': '+detail;$('fileInfo').textContent='O painel não concluiu a inicialização. Confira a mensagem acima.';console.error(stage,error)}
-(async()=>{const input=$('file');input.disabled=true;if(!db()){showStartupError('Cliente Supabase indisponível',new Error('Confira o carregamento de supabase-js e assets/supabase-config.js.'));return}try{if(!window.A2M_AUTH_READY){showStartupError('Autenticação não inicializada',new Error('A2M_AUTH_READY não foi definido por assets/auth.js.'));return}let session;try{session=await window.A2M_AUTH_READY}catch(err){showStartupError('Falha ao recuperar a sessão',err);return}if(!session)return;let profileResult;try{profileResult=await db().from('profiles').select('role').eq('id',session.user.id).maybeSingle()}catch(err){showStartupError('Falha ao consultar public.profiles',err);return}if(profileResult.error){showStartupError('Falha ao consultar public.profiles',profileResult.error);return}let profile=profileResult.data;if(!profile){$('status').dataset.state='error';$('status').textContent='Perfil do usuário não encontrado em public.profiles.';$('fileInfo').textContent='Peça ao administrador para conferir o cadastro do seu usuário no portal.';return}IS_ADMIN=profile.role==='admin';let {error:schemaError}=await db().from('tms_imports').select('id').limit(1);if(schemaError){$('status').dataset.state='error';$('status').textContent=['42P01','PGRST205'].includes(schemaError.code)?'Estrutura TMS ausente. Execute supabase/tms.sql no SQL Editor.':`Falha ao acessar public.tms_imports: ${schemaError.code||''} ${schemaError.message||''}`;$('fileInfo').textContent='A publicação está bloqueada até o banco TMS estar acessível.';return}input.disabled=!IS_ADMIN;if(!IS_ADMIN)$('fileInfo').textContent='Sua conta é operadora. Peça a um administrador do portal para publicar a base TMS.';else $('fileInfo').textContent='Selecione o relatório TMS para publicar.';try{await loadImport()}catch(err){showStartupError('Falha ao carregar as cargas/pedidos TMS',err)}}catch(err){showStartupError('Falha inesperada na inicialização do painel',err)}})();
+async function startTms() {
+    try {
+        tmsSession = await window.A2M_AUTH_READY;
+        if (!tmsSession || !db()) return;
+        IS_ADMIN = await canPublish(db(), tmsSession);
+        setStatus(uploadStatus, 'Consultando o banco de dados do TMS…', 'busy');
+        const loaded = await loadImport();
+        $('file').disabled = !IS_ADMIN;
+        const access = IS_ADMIN ? '' : ' Somente administradores podem publicar.';
+        setStatus(uploadStatus, (loaded ? 'Base TMS carregada.' : 'Nenhuma base TMS publicada.') + access, loaded ? 'success' : 'idle');
+    } catch (error) {
+        console.error('Falha ao carregar o TMS', error);
+        const message = ['42P01', 'PGRST205'].includes(error.code)
+            ? 'A estrutura do TMS está indisponível. Avise o administrador do portal.'
+            : 'Não foi possível carregar a base TMS. Atualize a página para tentar novamente.';
+        $('status').textContent = 'Dados do TMS indisponíveis.';
+        setStatus(uploadStatus, message, 'error');
+    }
+}
+startTms();
 </script>
 </body>
 </html>

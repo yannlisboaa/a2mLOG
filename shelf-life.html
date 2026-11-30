@@ -3,6 +3,7 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#101aa8" />
     <title>A2M | Shelf-Life</title>
     <style>
       :root {
@@ -340,6 +341,7 @@
     <link rel="stylesheet" href="./assets/sistema.css" />
   </head>
   <body data-auth="required">
+    <div class="a2m-auth-loading" role="status" data-feedback="busy">Validando sua sessão no portal…</div>
     <header class="system-bar">
       <div class="system-brand">
         <img
@@ -350,17 +352,30 @@
         />
       </div>
       <nav class="system-nav" aria-label="Navegação principal">
-        <a href="./index.html">Visão geral</a
+        <a href="./portal.html">Visão geral</a
         ><a href="./conciliacao-estoque.html">Conciliação</a
         ><a href="./kpis-estoque.html">KPIs Estoque</a
-        ><a class="active" href="./shelf-life.html">Shelf-Life</a
+        ><a class="active" href="./shelf-life.html" aria-current="page">Shelf-Life</a
         ><a href="./tms.html">Operação TMS</a
         ><a href="./despesas-operacionais.html">Despesas operacionais</a
         ><button type="button" data-signout>Sair</button>
       </nav>
     </header>
-    <main class="wrap">
-      <section class="filters">
+    <main class="wrap a2m-shell">
+      <section class="a2m-upload-head">
+        <div>
+          <h1>Shelf-Life</h1>
+          <p>Acompanhe os lotes e as datas de validade do estoque.</p>
+        </div>
+        <div class="a2m-upload">
+          <label for="upload">Carregar base Shelf-Life</label>
+          <input id="upload" type="file" accept=".xlsx,.xls,.csv" aria-describedby="sourceInfo" disabled>
+          <p class="a2m-upload-hint" id="sourceInfo">Formatos: XLSX, XLS, CSV.</p>
+          <p class="a2m-upload-hint" id="sourceInfoBase" hidden></p>
+          <p class="a2m-feedback" id="uploadStatus" role="status" aria-live="polite" aria-atomic="true" data-feedback="busy">Consultando permissões…</p>
+        </div>
+      </section>
+      <section class="filters a2m-filters">
         <div class="field">
           <label>Armazém</label
           ><select id="warehouse">
@@ -386,46 +401,36 @@
             <option value="180">Próximos 180 dias</option>
           </select>
         </div>
-        <div class="field">
-          <label>Carregar base</label
-          ><input
-            id="upload"
-            type="file"
-            accept=".xlsx,.xls,.csv"
-            style="min-width: 255px; padding: 7px"
-          />
-        </div>
-        <div class="hint" id="sourceInfo">Conectando à base segura…</div>
       </section>
       <section class="cards">
-        <article class="card">
+        <article class="card a2m-metric">
           <div class="label">Valor em risco no período</div>
           <div class="value" id="risk">—</div>
         </article>
-        <article class="card">
+        <article class="card a2m-metric">
           <div class="label">Lotes no período</div>
           <div class="value" id="lots">—</div>
         </article>
-        <article class="card">
+        <article class="card a2m-metric">
           <div class="label">Lotes vencidos</div>
           <div class="value" id="expired">—</div>
         </article>
-        <article class="card">
+        <article class="card a2m-metric">
           <div class="label">% estoque pré-vencido</div>
           <div class="value" id="percent">—</div>
         </article>
       </section>
       <section class="grid">
-        <article class="panel">
+        <article class="panel a2m-panel">
           <h2>Valor em risco por mês</h2>
           <div class="chart" id="monthlyValue"></div>
         </article>
-        <article class="panel">
+        <article class="panel a2m-panel">
           <h2>Unidades a vencer por mês</h2>
           <div class="chart" id="monthlyQty"></div>
         </article>
       </section>
-      <section class="panel">
+      <section class="panel a2m-panel">
         <div class="tabletop">
           <h2>Relatório de conferência</h2>
           <div>
@@ -437,8 +442,8 @@
             <button class="btn" id="export">Exportar CSV</button>
           </div>
         </div>
-        <div class="tablewrap">
-          <table>
+        <div class="tablewrap a2m-table-scroll">
+          <table class="a2m-table">
             <thead>
               <tr>
                 <th>Armazém</th>
@@ -469,6 +474,7 @@
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script src="./assets/supabase-config.js"></script>
+    <script src="./assets/feedback.js"></script>
     <script src="./assets/auth.js"></script>
     <script>
       let DATA = [];
@@ -722,65 +728,64 @@
           .filter((r) => r.some(Boolean))
           .map((r) => Object.fromEntries(hdr.map((h, i) => [h, r[i] ?? ""])));
       }
-      $("upload").addEventListener("change", async (ev) => {
-        let file = ev.target.files[0];
-        if (!file) return;
-        try {
-          let ext = file.name.split(".").pop().toLowerCase(),
-            entries = [];
-          if (ext === "csv") {
-            entries = parseRows(parseCSV(await file.text()), "CSV");
-          } else {
-            if (!window.XLSX)
-              throw Error(
-                "A leitura de Excel requer internet para carregar a biblioteca. Você também pode selecionar um arquivo CSV.",
-              );
-            let wb = XLSX.read(await file.arrayBuffer(), {
-                type: "array",
-                cellDates: true,
-              }),
-              names = wb.SheetNames.filter((n) => key(n) === "baseconsolidada");
-            if (!names.length) names = wb.SheetNames;
-            for (let n of names) {
-              let rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {
-                defval: null,
-              });
-              if (!rows.length) continue;
-              let hs = Object.keys(rows[0]).map(key);
-              if (
-                hs.includes("validade") &&
-                (hs.includes("real") ||
-                  hs.includes("estoquereal") ||
-                  hs.includes("estoque"))
-              )
-                entries.push(...parseRows(rows, n));
-            }
-          }
-          if (!entries.length)
+      const { setStatus, bindUpload, canPublish } = window.A2M_FEEDBACK;
+      const upload = $("upload");
+      const uploadStatus = $("uploadStatus");
+      bindUpload(upload, uploadStatus, async (file, progress) => {
+        let ext = file.name.split(".").pop().toLowerCase(),
+          entries = [];
+        if (ext === "csv") {
+          entries = parseRows(parseCSV(await file.text()), "CSV");
+        } else {
+          if (!window.XLSX)
             throw Error(
-              "Não encontrei registros com Produto, Estoque e Validade. Confira os cabeçalhos.",
+              "A leitura de Excel requer internet para carregar a biblioteca. Você também pode selecionar um arquivo CSV.",
             );
-          entries = entries.filter((x) => x.product && x.expiry);
-          if (!entries.length)
-            throw Error("A base não contém produto com validade preenchida.");
-          await saveBaseToSupabase(entries, file.name);
-          DATA = entries;
-          let opts = [...new Set(DATA.map((x) => x.warehouse))].sort();
-          $("warehouse").innerHTML =
-            '<option value="">Todos</option>' +
-            opts
-              .map((w) => `<option value="${esc(w)}">${esc(w)}</option>`)
-              .join("");
-          $("warehouse").value = "";
-          $("sourceInfo").textContent =
-            `Base segura atualizada: ${file.name} · ${DATA.length.toLocaleString("pt-BR")} registros`;
-          render();
-        } catch (e) {
-          alert(uploadMessage(e));
-        } finally {
-          ev.target.value = "";
+          let wb = XLSX.read(await file.arrayBuffer(), {
+              type: "array",
+              cellDates: true,
+            }),
+            names = wb.SheetNames.filter((n) => key(n) === "baseconsolidada");
+          if (!names.length) names = wb.SheetNames;
+          for (let n of names) {
+            let rows = XLSX.utils.sheet_to_json(wb.Sheets[n], {
+              defval: null,
+            });
+            if (!rows.length) continue;
+            let hs = Object.keys(rows[0]).map(key);
+            if (
+              hs.includes("validade") &&
+              (hs.includes("real") ||
+                hs.includes("estoquereal") ||
+                hs.includes("estoque"))
+            )
+              entries.push(...parseRows(rows, n));
+          }
         }
-      });
+        if (!entries.length)
+          throw Error(
+            "Não encontrei registros com Produto, Estoque e Validade. Confira os cabeçalhos.",
+          );
+        entries = entries.filter((x) => x.product && x.expiry);
+        if (!entries.length)
+          throw Error("A base não contém produto com validade preenchida.");
+        progress("Enviando os lotes para o banco de dados…");
+        await saveBaseToSupabase(entries, file.name, progress);
+        progress("Base publicada. Atualizando o painel Shelf-Life…");
+        DATA = entries;
+        let opts = [...new Set(DATA.map((x) => x.warehouse))].sort();
+        $("warehouse").innerHTML =
+          '<option value="">Todos</option>' +
+          opts
+            .map((w) => `<option value="${esc(w)}">${esc(w)}</option>`)
+            .join("");
+        $("warehouse").value = "";
+        $("sourceInfoBase").hidden = false;
+        $("sourceInfoBase").textContent =
+          `Base segura atualizada: ${file.name} · ${DATA.length.toLocaleString("pt-BR")} registros`;
+        render();
+        return "Base Shelf-Life publicada com sucesso.";
+      }, uploadMessage);
       function uploadMessage(e) {
         const m = String((e && e.message) || e);
         if (/PGRST205|Could not find the table.*shelf_life_imports/i.test(m))
@@ -789,7 +794,7 @@
           return "O Supabase ainda não liberou o acesso da API à tabela. Execute novamente a versão atualizada de supabase/schema.sql no SQL Editor e atualize esta página.";
         if (/row-level security|42501/i.test(m))
           return "Sua conta não tem permissão para publicar a base. Peça ao administrador para definir seu perfil como admin na tabela profiles.";
-        return "Não foi possível carregar a base: " + m;
+        return "Não foi possível publicar a base. " + m;
       }
       function esc(s) {
         return String(s ?? "").replace(
@@ -874,28 +879,16 @@
             })[c],
         );
       }
-      async function loadLatestBase() {
-        const client = window.A2M_SUPABASE_CLIENT,
-          session = await window.A2M_AUTH_READY;
-        if (!client || !session) return;
-        const info = $("sourceInfo");
+      async function loadLatestBase(client) {
+        const info = $("sourceInfoBase");
         const { data: imports, error: importError } = await client
           .from("shelf_life_imports")
           .select("id,source_file,created_at")
           .eq("status", "ready")
           .order("created_at", { ascending: false })
           .limit(1);
-        if (importError) {
-          info.textContent =
-            "Prepare a tabela do Supabase para carregar a base.";
-          return;
-        }
-        if (!imports?.length) {
-          info.textContent =
-            "Base ainda não carregada. Um administrador pode enviar Excel ou CSV.";
-          render();
-          return;
-        }
+        if (importError) throw importError;
+        if (!imports?.length) return false;
         const imp = imports[0];
         let result = [],
           start = 0;
@@ -907,11 +900,7 @@
             )
             .eq("import_id", imp.id)
             .range(start, start + 999);
-          if (error) {
-            info.textContent =
-              "Não foi possível ler a base. Confira as políticas de acesso no Supabase.";
-            return;
-          }
+          if (error) throw error;
           result.push(...(data || []));
           if (!data || data.length < 1000) break;
           start += 1000;
@@ -941,10 +930,12 @@
           opts
             .map((w) => `<option value="${esc(w)}">${esc(w)}</option>`)
             .join("");
+        info.hidden = false;
         info.textContent = `Base protegida: ${imp.source_file} · ${DATA.length.toLocaleString("pt-BR")} registros`;
         render();
+        return true;
       }
-      async function saveBaseToSupabase(entries, fileName) {
+      async function saveBaseToSupabase(entries, fileName, progress) {
         const client = window.A2M_SUPABASE_CLIENT,
           session = await window.A2M_AUTH_READY;
         if (!client || !session)
@@ -964,45 +955,67 @@
               ? "Somente um administrador pode substituir a base Shelf-Life."
               : impError.message,
           );
-        const rows = entries.map((x) => ({
-          import_id: imp.id,
-          warehouse: x.warehouse || "Não informado",
-          segment: x.segment || null,
-          item_id: String(x.id ?? ""),
-          product_code: String(x.code ?? ""),
-          product: x.product || "Produto não informado",
-          unit: x.unit || null,
-          stock_quantity: Number(x.qty) || 0,
-          reserved_quantity: Number(x.reserved) || 0,
-          adjustment_quantity: Number(x.adjustment) || 0,
-          difference_quantity: Number(x.difference) || 0,
-          unit_cost: Number(x.cost) || 0,
-          expiry_date: x.expiry,
-          source_file: fileName,
-          uploaded_by: session.user.id,
-        }));
-        for (let i = 0; i < rows.length; i += 500) {
-          const { error } = await client
-            .from("shelf_life_items")
-            .insert(rows.slice(i, i + 500));
-          if (error)
+        try {
+          const rows = entries.map((x) => ({
+            import_id: imp.id,
+            warehouse: x.warehouse || "Não informado",
+            segment: x.segment || null,
+            item_id: String(x.id ?? ""),
+            product_code: String(x.code ?? ""),
+            product: x.product || "Produto não informado",
+            unit: x.unit || null,
+            stock_quantity: Number(x.qty) || 0,
+            reserved_quantity: Number(x.reserved) || 0,
+            adjustment_quantity: Number(x.adjustment) || 0,
+            difference_quantity: Number(x.difference) || 0,
+            unit_cost: Number(x.cost) || 0,
+            expiry_date: x.expiry,
+            source_file: fileName,
+            uploaded_by: session.user.id,
+          }));
+          for (let i = 0; i < rows.length; i += 500) {
+            const { error } = await client
+              .from("shelf_life_items")
+              .insert(rows.slice(i, i + 500));
+            if (error)
+              throw Error(
+                "A carga ficou incompleta e não será exibida. Confira se o usuário é administrador e execute o schema.sql. Detalhe: " +
+                  error.message,
+              );
+          }
+          progress("Publicando a nova base Shelf-Life…");
+          const { error: readyError } = await client
+            .from("shelf_life_imports")
+            .update({ status: "ready" })
+            .eq("id", imp.id).select("id").single();
+          if (readyError)
             throw Error(
-              "A carga ficou incompleta e não será exibida. Confira se o usuário é administrador e execute o schema.sql. Detalhe: " +
-                error.message,
+              "Os dados foram recebidos, mas não foi possível publicar a carga. Detalhe: " +
+                readyError.message,
             );
+        } catch (error) {
+          await client.from("shelf_life_imports").delete().eq("id", imp.id).eq("status", "importing");
+          throw error;
         }
-        const { error: readyError } = await client
-          .from("shelf_life_imports")
-          .update({ status: "ready" })
-          .eq("id", imp.id);
-        if (readyError)
-          throw Error(
-            "Os dados foram recebidos, mas não foi possível publicar a carga. Detalhe: " +
-              readyError.message,
-          );
       }
       render();
-      loadLatestBase();
+      async function startUpload() {
+        try {
+          const session = await window.A2M_AUTH_READY;
+          const client = window.A2M_SUPABASE_CLIENT;
+          if (!session || !client) return;
+          const admin = await canPublish(client, session);
+          setStatus(uploadStatus, "Consultando a base Shelf-Life no banco de dados…", "busy");
+          const loaded = await loadLatestBase(client);
+          upload.disabled = !admin;
+          const access = admin ? "" : " Somente administradores podem publicar.";
+          setStatus(uploadStatus, (loaded ? "Base carregada." : "Nenhuma base publicada.") + access, loaded ? "success" : "idle");
+        } catch (error) {
+          console.error("Falha ao carregar a base", error);
+          setStatus(uploadStatus, "Não foi possível carregar a base Shelf-Life. Atualize a página para tentar novamente.", "error");
+        }
+      }
+      startUpload();
     </script>
   </body>
 </html>
