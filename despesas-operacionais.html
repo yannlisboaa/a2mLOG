@@ -7,6 +7,7 @@
   <title>Despesas Operacionais | a2mLOG</title>
   <style>
     body{margin:0}
+    [hidden]{display:none!important}
     main{max-width:1320px;margin:32px auto;padding:0 24px}
     h1,h2,h3{color:var(--a2m-blue)}
     h1,h2,p{margin:0 0 12px}
@@ -22,7 +23,7 @@
     .budget-progress{height:8px;width:100%;accent-color:var(--a2m-blue)}
     .budget-alert{color:#a52626;font-weight:600;margin-top:10px}
     .view-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:16px 0}
-    .view-switch{display:flex;gap:6px}
+    .view-switch{display:flex;flex-wrap:wrap;gap:6px}
     .view-switch [aria-pressed=true]{background:var(--a2m-blue);color:white}
     .chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,285px),1fr));gap:22px}
     .chart-row{display:grid;gap:6px;margin-bottom:14px}
@@ -31,6 +32,18 @@
     .chart-track{display:block;height:9px;background:#eef3f9;border-radius:8px;overflow:hidden}
     .chart-fill{display:block;height:100%;background:var(--a2m-blue);border-radius:8px}
     .chart-fill.actual{background:#168477}
+    .history-controls{display:flex;flex-wrap:wrap;align-items:end;justify-content:space-between;gap:12px;margin-bottom:14px}
+    .history-controls h2{margin:0}
+    .history-legend{display:flex;flex-wrap:wrap;gap:14px;margin-bottom:10px;color:#46596d;font-size:.875rem}
+    .history-legend span::before{content:"";display:inline-block;width:.75rem;height:.75rem;border-radius:3px;margin-right:5px;background:var(--a2m-blue)}
+    .history-legend .actual::before{background:#168477}
+    .history-chart{display:grid;gap:10px;margin-bottom:18px}
+    .history-row{display:grid;grid-template-columns:4.75rem minmax(0,1fr);gap:10px;align-items:center;font-size:.875rem}
+    .history-bars{display:grid;gap:4px}
+    .history-bars .chart-track{height:7px}
+    #history-table .num{white-space:nowrap}
+    .history-current{display:block;color:#46596d;font-size:.75rem;font-weight:400}
+    .history-over{color:#a52626;font-weight:700}
     .week-stats{display:flex;flex-wrap:wrap;gap:10px;margin:12px 0}
     .week-stats span{background:#eef3f9;border-radius:7px;padding:8px 12px;color:var(--a2m-blue)}
     .panel{margin-bottom:16px}
@@ -43,6 +56,12 @@
     button.primary{color:white;background:var(--a2m-blue);border-color:var(--a2m-blue)}
     button:disabled{opacity:.55;cursor:wait}
     .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;margin-bottom:16px}
+    .catalog-picker{min-width:0}
+    .catalog-picker>button{margin-top:5px;font-size:.875rem}
+    .catalog-entry{padding:10px;margin-top:6px;background:#eef3f9;border-radius:7px}
+    .catalog-entry .actions{margin-top:8px;gap:6px}
+    .catalog-feedback{margin:0;color:#435775;font-size:.875rem}
+    .catalog-feedback:not(:empty){margin-top:5px}
     .wide{grid-column:1/-1}
     label{display:grid;gap:5px;font-weight:600}
     input,select,textarea{min-width:0;width:100%;font:inherit;border:1px solid #8b9bb1;border-radius:6px;padding:8px;background:white}
@@ -129,12 +148,43 @@
         <div class="view-switch" role="group" aria-label="Visualização das despesas">
           <button type="button" id="view-table" aria-pressed="true">Tabela</button>
           <button type="button" id="view-dashboard" aria-pressed="false">Dashboard</button>
+          <button type="button" id="view-history" aria-pressed="false">Evolução mensal</button>
         </div>
         <button type="button" id="export-report">Exportar relatório PDF</button>
       </div>
       <section class="panel a2m-panel" id="dashboard" aria-labelledby="dashboard-title" hidden>
         <h2 id="dashboard-title">Despesas por indicador</h2>
         <div class="chart-grid" id="charts"></div>
+      </section>
+      <section class="panel a2m-panel" id="history" aria-labelledby="history-title" hidden>
+        <div class="history-controls">
+          <h2 id="history-title">Evolução mensal das despesas</h2>
+          <label>Meses até a competência selecionada
+            <select id="history-size">
+              <option value="3">3 meses</option>
+              <option value="6" selected>6 meses</option>
+              <option value="12">12 meses</option>
+            </select>
+          </label>
+        </div>
+        <p class="a2m-feedback" id="history-status" role="status" aria-live="polite"></p>
+        <button type="button" id="history-retry" hidden>Tentar novamente</button>
+        <div id="history-results" hidden>
+          <div class="metrics a2m-metrics" id="history-metrics"></div>
+          <p class="filter-summary" id="history-basis"></p>
+          <div aria-hidden="true">
+            <p class="history-legend"><span>Orçamento aprovado</span><span class="actual">Realizado</span></p>
+            <div class="history-chart" id="history-chart"></div>
+          </div>
+          <div class="table-scroll a2m-table-scroll">
+            <table class="a2m-table" id="history-table">
+              <thead><tr><th scope="col">Competência</th><th scope="col" class="num">Orçamento aprovado</th>
+                <th scope="col" class="num">Realizado</th><th scope="col" class="num">Saldo do orçamento</th>
+                <th scope="col" class="num">Variação vs. mês anterior</th><th scope="col">Lançamentos</th></tr></thead>
+              <tbody id="history-rows"></tbody>
+            </table>
+          </div>
+        </div>
       </section>
       <section class="panel a2m-panel" id="cost-summary" aria-labelledby="cost-summary-title" hidden>
         <h2 id="cost-summary-title">Consolidado por centro de custo e categoria</h2>
@@ -187,6 +237,8 @@
     <p id="editor-hint" class="filter-summary" hidden></p>
     <form id="editor-form">
       <div id="fields" class="fields a2m-controls"></div>
+      <p class="a2m-feedback" id="catalog-status" role="status" aria-live="polite"></p>
+      <button type="button" id="retry-catalog" hidden>Tentar carregar cadastros novamente</button>
       <p class="a2m-feedback" id="save-status" role="status" aria-live="polite"></p>
       <p id="error" role="alert"></p>
       <div class="actions">
@@ -200,6 +252,6 @@
   <script src="./assets/supabase-config.js"></script>
   <script src="./assets/feedback.js"></script>
   <script src="./assets/auth.js"></script>
-  <script src="./assets/despesas-operacionais.js?v=2026-11-planejamento"></script>
+  <script src="./assets/despesas-operacionais.js?v=2026-12-evolucao-mensal"></script>
 </body>
 </html>

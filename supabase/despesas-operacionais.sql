@@ -233,5 +233,83 @@ grant insert (period, amount, justification, action_plan, action_owner, action_d
 grant update (amount, justification, action_plan, action_owner, action_due, action_done)
   on public.operational_expense_budgets to authenticated;
 
+create or replace function public.clean_operational_expense_option(raw_name text)
+returns text language sql immutable strict set search_path = '' as $$
+  select normalize(btrim(regexp_replace(raw_name, '[[:space:]]+', ' ', 'g')), NFC);
+$$;
+
+create table if not exists public.operational_expense_options (
+  kind text not null check (kind in ('unit', 'category', 'supplier')),
+  name text not null check (length(name) between 1 and 500
+    and name = public.clean_operational_expense_option(name)),
+  name_key text generated always as (lower(name)) stored,
+  primary key (kind, name_key)
+);
+
+alter table public.operational_expense_options enable row level security;
+drop policy if exists "admin reads operational expense options" on public.operational_expense_options;
+create policy "admin reads operational expense options" on public.operational_expense_options
+  for select to authenticated using (public.current_a2m_role() = 'admin');
+revoke all on public.operational_expense_options from public, anon, authenticated;
+grant select on public.operational_expense_options to authenticated;
+
+insert into public.operational_expense_options (kind, name)
+select choice.kind, cleaned.name
+from public.operational_expenses as expense
+cross join lateral (values ('unit', expense.unit), ('category', expense.category),
+  ('supplier', expense.supplier)) as choice(kind, name)
+cross join lateral (select public.clean_operational_expense_option(choice.name) as name) as cleaned
+where length(cleaned.name) between 1 and 500
+order by expense.created_at, expense.id
+on conflict (kind, name_key) do nothing;
+
+create or replace function public.capture_operational_expense_options()
+returns trigger language plpgsql security definer set search_path = '' as $$
+begin
+  insert into public.operational_expense_options (kind, name)
+  select choice.kind, cleaned.name
+  from (values ('unit', new.unit), ('category', new.category),
+    ('supplier', new.supplier)) as choice(kind, name)
+  cross join lateral (select public.clean_operational_expense_option(choice.name) as name) as cleaned
+  where length(cleaned.name) between 1 and 500
+  order by choice.kind
+  on conflict (kind, name_key) do nothing;
+  return new;
+end;
+$$;
+
+revoke all on function public.capture_operational_expense_options() from public, anon, authenticated;
+drop trigger if exists capture_operational_expense_options on public.operational_expenses;
+create trigger capture_operational_expense_options
+  after insert or update of unit, category, supplier on public.operational_expenses
+  for each row execute function public.capture_operational_expense_options();
+
+create or replace function public.register_operational_expense_option(p_kind text, p_name text)
+returns text language plpgsql security definer set search_path = '' as $$
+declare
+  cleaned text := public.clean_operational_expense_option(p_name);
+  registered text;
+begin
+  if auth.uid() is null or public.current_a2m_role() is distinct from 'admin' then
+    raise exception 'Cadastro disponível apenas para administradores.' using errcode = '42501';
+  end if;
+  if p_kind is null or p_kind not in ('unit', 'category', 'supplier')
+    or coalesce(length(cleaned), 0) not between 1 and (case when p_kind = 'supplier' then 200 else 100 end) then
+    raise exception 'Informe um nome válido para o cadastro.';
+  end if;
+  insert into public.operational_expense_options (kind, name)
+  values (p_kind, cleaned)
+  on conflict (kind, name_key) do nothing;
+
+  select name into strict registered
+  from public.operational_expense_options
+  where kind = p_kind and name_key = lower(cleaned);
+  return registered;
+end;
+$$;
+
+revoke all on function public.register_operational_expense_option(text, text) from public, anon, authenticated;
+grant execute on function public.register_operational_expense_option(text, text) to authenticated;
+
 notify pgrst, 'reload schema';
 commit;

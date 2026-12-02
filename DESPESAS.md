@@ -12,6 +12,18 @@ No recorte, o previsto e o desvio consideram as linhas realizadas ou sem realiza
 
 Cadastre o valor aprovado em **Orçamento e plano do mês**. O painel recalcula o consumo, o saldo disponível e o saldo após autorizações a cada lançamento, edição ou mudança de situação. O saldo disponível é o orçamento aprovado menos o custo realizado. O saldo após autorizações também desconta os valores autorizados a realizar. Planejamentos em validação e solicitações pendentes aparecem em indicadores próprios. Os filtros detalham o recorte e os saldos continuam mostrando a competência inteira.
 
+## Evolução mensal
+
+Abra **Evolução mensal** e selecione 3, 6 ou 12 meses até a competência escolhida. O gráfico e a tabela comparam o orçamento aprovado, o custo realizado, o saldo e a variação frente ao mês anterior. Use **Abrir mês** para conferir os lançamentos da competência.
+
+Para revisar o orçamento vigente, selecione o mês atual e compare o valor aprovado com a média do realizado e com o último mês anterior com histórico. A média considera as competências anteriores com registros de realização ou de custo histórico sem execução. O mês vigente é parcial e fica fora dessa média. Use **Orçamento e plano do mês** para registrar o valor definido pela gestão.
+
+## Categorias, centros de custo e fornecedores
+
+Os três campos usam menus suspensos compartilhados entre as competências. Os lançamentos existentes alimentam as listas iniciais. Use **Novo centro de custo**, **Nova categoria** ou **Novo fornecedor** no próprio formulário. Após **Cadastrar**, o item é selecionado no lançamento atual e fica disponível para os próximos. Diferenças apenas de maiúsculas, minúsculas e espaçamento reaproveitam o cadastro existente.
+
+Centro de custo e categoria são obrigatórios. Se a despesa ainda não tiver fornecedor, mantenha **Sem fornecedor**. No planejamento semanal, o fornecedor selecionado é sugerido no registro da execução.
+
 ## Planejamento semanal
 
 1. Selecione uma data de referência para abrir a semana de segunda a domingo, inclusive quando ela atravessar duas competências.

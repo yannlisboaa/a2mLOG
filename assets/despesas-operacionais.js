@@ -4,6 +4,12 @@
   const { setStatus, canPublish } = window.A2M_FEEDBACK;
   const expenseTable = "operational_expenses";
   const budgetTable = "operational_expense_budgets";
+  const optionTable = "operational_expense_options";
+  const optionKinds = {
+    unit: { add: "Novo centro de custo", max: 100 },
+    category: { add: "Nova categoria", max: 100 },
+    supplier: { add: "Novo fornecedor", max: 200 }
+  };
   const statuses = { planejada: "A validar", pendente: "Pendente", autorizada: "Autorizada", recusada: "Recusada", cancelada: "Cancelada",
     realizada: "Realizada", sem_realizacao: "Sem realização" };
   const types = { weekly: "Planejamento semanal", request: "Solicitação avulsa", direct: "Despesa direta", historical: "Carga histórica" };
@@ -16,6 +22,7 @@
   const localDate = new Intl.DateTimeFormat("sv-SE", {
     timeZone: "America/Fortaleza", year: "numeric", month: "2-digit", day: "2-digit"
   }).format(new Date());
+  const currentMonth = localDate.slice(0, 7);
   const period = get("period");
   const weekDate = get("week-date");
   const editor = get("editor");
@@ -46,6 +53,7 @@
   const planFields = [
     ["planned_on", "Data prevista", "date", true],
     ...expenseFields.slice(1, 4),
+    expenseFields[4],
     ["planned_destination", "Destino / filial"],
     ["planned_owner", "Responsável pela movimentação", "text", true],
     ["expected_amount", "Valor previsto (R$)", "number", true]
@@ -58,6 +66,7 @@
   let view = "table";
   let monthReady = false;
   let weekRequest = 0;
+  let historyRequest = 0;
   const labels = {};
   let budget = null;
   let editing = null;
@@ -82,9 +91,9 @@
     setStatus(notice, message, state);
   }
 
-  function nextMonth(month) {
+  function shiftMonth(month, offset) {
     const [year, number] = month.split("-").map(Number);
-    return new Date(Date.UTC(year, number, 1)).toISOString().slice(0, 10);
+    return new Date(Date.UTC(year, number - 1 + offset, 1)).toISOString().slice(0, 7);
   }
 
   function weekBounds(value) {
@@ -95,15 +104,19 @@
     return { start: first.toISOString().slice(0, 10), end: last.toISOString().slice(0, 10) };
   }
 
-  async function readExpenses(buildQuery, sortColumn, ascending) {
+  async function readExpenses(buildQuery, sortColumn, ascending, columns = "*") {
     const items = [];
     for (let offset = 0; ; offset += 500) {
-      const query = buildQuery(client.from(expenseTable).select("*"));
+      const query = buildQuery(client.from(expenseTable).select(columns));
       const { data, error } = await query.order(sortColumn, { ascending }).order("id").range(offset, offset + 499);
       if (error) throw error;
       items.push(...data);
-      if (data.length < 500) return items.map(row => ({ ...row, type: row.source_key ? "historical" : row.entry_type }));
+      if (data.length < 500) return items;
     }
+  }
+
+  function expenseType(row) {
+    return { ...row, type: row.source_key ? "historical" : row.entry_type };
   }
 
   function renderFilters() {
@@ -145,11 +158,121 @@
   }
 
   function applyView() {
-    const showDashboard = view === "dashboard";
-    get("view-table").setAttribute("aria-pressed", String(!showDashboard));
-    get("view-dashboard").setAttribute("aria-pressed", String(showDashboard));
-    get("dashboard").hidden = !monthReady || !showDashboard;
-    for (const id of ["expense-list", "cost-summary"]) get(id).hidden = !monthReady || showDashboard;
+    const showingHistory = view === "history";
+    for (const mode of ["table", "dashboard", "history"]) {
+      get("view-" + mode).setAttribute("aria-pressed", String(view === mode));
+    }
+    get("dashboard").hidden = !monthReady || view !== "dashboard";
+    get("history").hidden = !monthReady || !showingHistory;
+    for (const id of ["filters", "metrics", "export-report"]) get(id).hidden = !monthReady || showingHistory;
+    for (const id of ["expense-list", "cost-summary"]) get(id).hidden = !monthReady || view !== "table";
+  }
+
+  function historyMonths(end, count) {
+    return Array.from({ length: count }, (_, index) => shiftMonth(end, index - count + 1))
+      .filter(month => month >= period.min);
+  }
+
+  function renderHistory(months, expenses, budgets) {
+    const totals = new Map();
+    for (const row of expenses) {
+      const month = row.incurred_on.slice(0, 7);
+      const amount = row.status === "realizada" ? cents(row.amount) : 0;
+      totals.set(month, (totals.get(month) ?? 0) + amount);
+    }
+    const approved = new Map(budgets.map(row => [row.period.slice(0, 7), cents(row.amount)]));
+    const series = months.map(month => ({ month, actual: totals.get(month), budget: approved.get(month) }));
+    const reference = series.at(-1);
+    const baseline = series.filter(item => item.month < reference.month && item.month < currentMonth && item.actual != null);
+    const average = baseline.length ? Math.round(baseline.reduce((sum, item) => sum + item.actual, 0) / baseline.length) : null;
+    const last = baseline.at(-1);
+    const metrics = get("history-metrics");
+    metrics.replaceChildren();
+    const amountLabel = amount => amount == null ? "—" : money(amount);
+    const indicators = [
+      ["Média do realizado nos meses anteriores", amountLabel(average)],
+      [last ? "Último realizado anterior · " + monthLabel(last.month) : "Último realizado anterior", amountLabel(last?.actual)],
+      ["Orçamento de " + monthLabel(reference.month), amountLabel(reference.budget)],
+      ["Orçamento menos média histórica", amountLabel(reference.budget == null || average == null
+        ? null : reference.budget - average)]
+    ];
+    for (const [label, value] of indicators) node("strong", value, node("div", label, metrics));
+    const basis = baseline.length ? "Meses usados na média: " + baseline.map(item => monthLabel(item.month)).join(", ") + "."
+      : "O período selecionado não tem histórico anterior para calcular a média.";
+    get("history-basis").textContent = basis + " O mês vigente é parcial. O traço indica valor indisponível ou comparação sem base.";
+
+    const chart = get("history-chart");
+    const table = get("history-rows");
+    chart.replaceChildren();
+    table.replaceChildren();
+    const max = series.reduce((largest, item) => Math.max(largest, item.budget ?? 0, item.actual ?? 0), 1);
+    for (const [index, item] of series.entries()) {
+      const label = monthLabel(item.month);
+      const chartRow = node("div", null, chart);
+      chartRow.className = "history-row";
+      node("span", label, chartRow);
+      const bars = node("div", null, chartRow);
+      bars.className = "history-bars";
+      for (const key of ["budget", "actual"]) {
+        const track = node("span", null, bars);
+        track.className = "chart-track";
+        const fill = node("span", null, track);
+        fill.className = key === "actual" ? "chart-fill actual" : "chart-fill";
+        fill.style.width = ((item[key] ?? 0) * 100 / max) + "%";
+      }
+
+      const previousActual = series[index - 1]?.actual;
+      const variation = previousActual > 0 && item.actual != null
+        ? percentage.format((item.actual - previousActual) * 100 / previousActual) + "%" : "—";
+      const balance = item.actual == null || item.budget == null ? null : item.budget - item.actual;
+      const tr = node("tr", null, table);
+      const heading = node("th", label, tr);
+      heading.scope = "row";
+      if (item.month === currentMonth) node("span", "Em andamento", heading).className = "history-current";
+      node("td", amountLabel(item.budget), tr).className = "num";
+      node("td", amountLabel(item.actual), tr).className = "num";
+      node("td", amountLabel(balance), tr).className = balance < 0 ? "num history-over" : "num";
+      node("td", variation, tr).className = "num";
+      const details = button(node("td", null, tr), "Abrir mês", () => {
+        view = "table";
+        for (const key of filters) get(key + "-filter").value = "";
+        period.focus();
+        if (period.value === item.month) renderView();
+        else {
+          period.value = item.month;
+          period.dispatchEvent(new Event("change"));
+        }
+      });
+      details.setAttribute("aria-label", "Abrir lançamentos de " + label);
+    }
+  }
+
+  async function loadHistory() {
+    const token = ++historyRequest;
+    const end = period.value;
+    const months = historyMonths(end, Number(get("history-size").value));
+    const first = months[0] + "-01";
+    const after = shiftMonth(end, 1) + "-01";
+    const feedback = get("history-status");
+    get("history-results").hidden = true;
+    get("history-retry").hidden = true;
+    setStatus(feedback, "Consultando o histórico mensal…", "busy");
+    try {
+      const [expenses, budgets] = await Promise.all([
+        readExpenses(query => query.gte("incurred_on", first).lt("incurred_on", after)
+          .in("status", ["realizada", "sem_realizacao"]), "incurred_on", true, "incurred_on,status,amount"),
+        client.from(budgetTable).select("period,amount").gte("period", first).lt("period", after)
+      ]);
+      if (token !== historyRequest || period.value !== end || view !== "history") return;
+      if (budgets.error) throw budgets.error;
+      renderHistory(months, expenses, budgets.data);
+      get("history-results").hidden = false;
+      setStatus(feedback, expenses.length || budgets.data.length ? "" : "Sem lançamentos realizados ou orçamentos no período.");
+    } catch {
+      if (token !== historyRequest || period.value !== end || view !== "history") return;
+      setStatus(feedback, "Não foi possível carregar a evolução mensal.", "error");
+      get("history-retry").hidden = false;
+    }
   }
 
   function totalByStatus(items, status) {
@@ -373,7 +496,7 @@
       const items = await readExpenses(query => query.gte("planned_on", bounds.start).lte("planned_on", bounds.end),
         "planned_on", true);
       if (token !== weekRequest) return;
-      weekRows = items;
+      weekRows = items.map(expenseType);
       week = bounds;
       const target = get("week-rows");
       target.replaceChildren();
@@ -404,10 +527,11 @@
     const token = ++request;
     const month = period.value;
     const first = month + "-01";
-    const panels = ["filters", "month-budget", "view-controls"];
+    const panels = ["month-budget", "view-controls"];
     const actions = ["budget", "create", "create-request"];
     for (const id of panels) get(id).hidden = true;
     monthReady = false;
+    historyRequest++;
     applyView();
     get("metrics").replaceChildren();
     for (const id of actions) get(id).disabled = true;
@@ -420,12 +544,12 @@
       const budgetQuery = client.from(budgetTable).select("*").eq("period", first).maybeSingle();
       const [items, result] = await Promise.all([
         readExpenses(query => query.not("entry_type", "is", null).gte("incurred_on", first)
-          .lt("incurred_on", nextMonth(month)), "incurred_on", false),
+          .lt("incurred_on", shiftMonth(month, 1) + "-01"), "incurred_on", false),
         budgetQuery
       ]);
       if (token !== request) return;
       if (result.error) throw result.error;
-      rows = items;
+      rows = items.map(expenseType);
       budget = result.data;
       monthReady = true;
       renderFilters();
@@ -434,6 +558,7 @@
       for (const id of actions) get(id).disabled = false;
       for (const id of panels) get(id).hidden = false;
       showNotice(message || (items.length || budget ? "Competência carregada." : "Nenhum lançamento ou orçamento nesta competência."), items.length || budget || message ? "success" : "idle");
+      if (view === "history") loadHistory();
     } catch (error) {
       if (token !== request) return;
       const detail = String(error.message).includes("entry_type")
@@ -443,10 +568,137 @@
     }
   }
 
+  function populatePicker(select, options, selected) {
+    const names = options.filter(name => !selected || groupKey(name) !== groupKey(selected) || name === selected);
+    if (selected && !names.includes(selected)) names.push(selected);
+    names.sort((a, b) => a.localeCompare(b, "pt-BR"));
+    select.replaceChildren(new Option(select.required ? "Selecione" : "Sem fornecedor", ""),
+      ...names.map(name => new Option(name, name)));
+    select.value = selected ?? "";
+  }
+
+  function addCatalogPicker(context, key, title, required, selected) {
+    const group = node("div", null, fieldBox);
+    group.className = "catalog-picker";
+    const select = node("select", null, node("label", title, group));
+    select.name = key;
+    select.required = required;
+    select.disabled = true;
+    populatePicker(select, [], selected);
+    const add = button(group, optionKinds[key].add, () => {
+      context.closeCatalogEntry?.();
+      add.hidden = true;
+      add.setAttribute("aria-expanded", "true");
+      panel.hidden = false;
+      save.disabled = true;
+      context.closeCatalogEntry = close;
+      input.focus();
+    });
+    add.disabled = true;
+    add.setAttribute("aria-expanded", "false");
+    add.setAttribute("aria-controls", "catalog-entry-" + key);
+
+    const panel = node("div", null, group);
+    panel.id = "catalog-entry-" + key;
+    panel.className = "catalog-entry";
+    panel.hidden = true;
+    const input = node("input", null, node("label", "Nome", panel));
+    input.type = "text";
+    input.maxLength = optionKinds[key].max;
+    const feedback = node("p", null, panel);
+    feedback.className = "catalog-feedback";
+    feedback.setAttribute("role", "status");
+    const actions = node("div", null, panel);
+    actions.className = "actions";
+    const register = button(actions, "Cadastrar", registerOption);
+    const cancel = button(actions, "Cancelar", () => {
+      close();
+      add.focus();
+    });
+    input.addEventListener("keydown", event => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      registerOption();
+    });
+
+    function close() {
+      panel.hidden = true;
+      add.hidden = false;
+      add.setAttribute("aria-expanded", "false");
+      input.value = "";
+      feedback.textContent = "";
+      context.closeCatalogEntry = null;
+      save.disabled = false;
+    }
+
+    async function registerOption() {
+      if (busy) return;
+      const name = input.value.normalize("NFC").trim().replace(/\s+/g, " ");
+      if (!name) {
+        feedback.textContent = "Informe um nome.";
+        input.focus();
+        return;
+      }
+      busy = true;
+      input.disabled = register.disabled = cancel.disabled = true;
+      for (const picker of context.catalogPickers) picker.add.disabled = true;
+      feedback.textContent = "Cadastrando…";
+      try {
+        const { data, error } = await client.rpc("register_operational_expense_option", { p_kind: key, p_name: name });
+        if (error || typeof data !== "string") throw new Error(error?.message);
+        const options = context.catalog[key];
+        if (!options.includes(data)) options.push(data);
+        populatePicker(select, options, data);
+        close();
+        setStatus(get("catalog-status"), "Item selecionado: " + data + ".", "success");
+        select.focus();
+      } catch {
+        feedback.textContent = "Não foi possível cadastrar. Tente novamente.";
+      } finally {
+        busy = false;
+        input.disabled = register.disabled = cancel.disabled = false;
+        for (const picker of context.catalogPickers) picker.add.disabled = false;
+      }
+    }
+
+    context.catalogPickers.push({ select, add, key, selected });
+  }
+
+  async function loadCatalog(context) {
+    const feedback = get("catalog-status");
+    const retry = get("retry-catalog");
+    retry.hidden = true;
+    setStatus(feedback, "Carregando opções de cadastro…", "busy");
+    try {
+      const options = { unit: [], category: [], supplier: [] };
+      for (let offset = 0; ; offset += 500) {
+        const { data, error } = await client.from(optionTable).select("kind,name")
+          .order("kind").order("name_key").range(offset, offset + 499);
+        if (editing !== context || !editor.open) return;
+        if (error) throw error;
+        for (const item of data) options[item.kind].push(item.name);
+        if (data.length < 500) break;
+      }
+      context.catalog = options;
+      for (const { select, add, key, selected } of context.catalogPickers) {
+        populatePicker(select, options[key], selected);
+        select.disabled = add.disabled = false;
+      }
+      save.disabled = false;
+      setStatus(feedback, "");
+    } catch (error) {
+      if (editing !== context || !editor.open) return;
+      const migrationNeeded = ["PGRST205", "42P01"].includes(error.code);
+      setStatus(feedback, migrationNeeded ? "Aplique a atualização do banco para habilitar os cadastros."
+        : "Não foi possível carregar os cadastros.", "error");
+      retry.hidden = false;
+    }
+  }
+
   function openEditor(kind, row = null, entryType = "request") {
     if (busy) return;
     const decided = kind === "expense" && row && row.status !== "pendente";
-    editing = { kind, row, entryType, month: period.value };
+    editing = { kind, row, entryType, month: period.value, catalogPickers: [] };
     get("editor-title").textContent = kind === "budget" ? "Orçamento e plano do mês"
       : kind === "plan" ? (row ? "Editar planejamento" : "Planejar despesa")
       : kind === "execution" ? "Registrar execução da despesa"
@@ -461,6 +713,8 @@
       : "Ao corrigir os dados do lançamento, informe o motivo para registrar a alteração.";
     fieldBox.replaceChildren();
     get("error").textContent = "";
+    setStatus(get("catalog-status"), "");
+    get("retry-catalog").hidden = true;
     const fields = {
       budget: [["amount", "Orçamento mensal (R$)", "number", true]],
       plan: planFields,
@@ -470,6 +724,10 @@
     }[kind];
     const editorFields = ["plan", "cancel"].includes(kind) ? fields : [...fields, ...actionFields];
     for (const [key, label, type = "text", required = false] of editorFields) {
+      if (optionKinds[key]) {
+        addCatalogPicker(editing, key, label, required, row?.[key]);
+        continue;
+      }
       const group = node("label", key === "incurred_on" && row?.source_key ? "Início da competência histórica" : label, fieldBox);
       const input = node(type === "textarea" ? "textarea" : "input", null, group);
       if (type === "textarea") group.className = "wide";
@@ -500,15 +758,6 @@
       }
       if (key === "description") input.maxLength = 2000;
       if (key === "revision_reason") input.maxLength = 1000;
-      if (classification.includes(key)) {
-        input.maxLength = 100;
-        const list = node("datalist", null, group);
-        list.id = "existing-" + key;
-        input.setAttribute("list", list.id);
-        for (const label of labels[key]?.values() ?? []) {
-          node("option", null, list).value = label;
-        }
-      }
       if (type === "checkbox") input.checked = Boolean(row?.[key]);
       else if (kind === "execution" && key === "incurred_on") input.value = localDate;
       else input.value = row?.[key] ?? (key === "planned_on" ? weekDate.value
@@ -524,12 +773,14 @@
     if (decided && row.decided_at) {
       node("p", "Decisão registrada em " + new Date(row.decided_at).toLocaleString("pt-BR", { timeZone: "America/Fortaleza" }), fieldBox).className = "wide";
     }
+    save.disabled = editing.catalogPickers.length > 0;
     editor.showModal();
+    if (save.disabled) loadCatalog(editing);
   }
 
   async function submit(event) {
     event.preventDefault();
-    if (busy) return;
+    if (busy || save.disabled) return;
     const { kind, row, entryType, month } = editing;
     const values = Object.fromEntries([...new FormData(form)].map(([key, value]) => [key, value.trim() || null]));
     if (!["plan", "cancel"].includes(kind)) values.action_done = Boolean(values.action_done);
@@ -767,13 +1018,13 @@
     if (!session || !client) return;
     const admin = await canPublish(client, session);
     if (!admin) return showNotice("Este módulo está disponível para administradores do a2mLOG.", "idle");
-    period.value = localDate.slice(0, 7);
+    period.value = currentMonth;
     weekDate.value = localDate;
     get("workspace").hidden = false;
     period.addEventListener("change", () => {
       load();
       if (period.value && period.checkValidity()) {
-        weekDate.value = period.value === localDate.slice(0, 7) ? localDate : period.value + "-01";
+        weekDate.value = period.value === currentMonth ? localDate : period.value + "-01";
         loadWeek();
       }
     });
@@ -786,13 +1037,18 @@
     get("create").addEventListener("click", () => openEditor("expense", null, "direct"));
     get("create-request").addEventListener("click", () => openEditor("expense"));
     get("create-plan").addEventListener("click", () => openEditor("plan"));
-    for (const mode of ["table", "dashboard"]) get("view-" + mode).addEventListener("click", () => {
+    for (const mode of ["table", "dashboard", "history"]) get("view-" + mode).addEventListener("click", () => {
+      if (view === mode) return;
       view = mode;
       applyView();
+      if (view === "history") loadHistory();
     });
+    get("history-size").addEventListener("change", loadHistory);
+    get("history-retry").addEventListener("click", loadHistory);
     get("export-report").addEventListener("click", printMonthly);
     get("export-week").addEventListener("click", printWeek);
     get("budget").addEventListener("click", () => openEditor("budget", budget));
+    get("retry-catalog").addEventListener("click", () => loadCatalog(editing));
     get("close").addEventListener("click", () => { if (!busy) editor.close(); });
     editor.addEventListener("cancel", event => { if (busy) event.preventDefault(); });
     form.addEventListener("submit", submit);
