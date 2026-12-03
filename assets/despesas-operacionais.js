@@ -33,6 +33,7 @@
   const filters = ["unit", "category", "type", "status"];
   const classification = ["unit", "category"];
   const summaryStatuses = ["pendente", "autorizada", "realizada"];
+  const budgetStatuses = ["planejada", ...summaryStatuses];
   const groupKey = value => value.normalize("NFC").trim().replace(/\s+/g, " ").toLocaleLowerCase("pt-BR");
   const actionFields = [
     ["justification", "Justificativa", "textarea"],
@@ -175,13 +176,21 @@
 
   function renderHistory(months, expenses, budgets) {
     const totals = new Map();
+    const additions = new Map();
     for (const row of expenses) {
       const month = row.incurred_on.slice(0, 7);
-      const amount = row.status === "realizada" ? cents(row.amount) : 0;
-      totals.set(month, (totals.get(month) ?? 0) + amount);
+      if (row.status === "realizada" || row.status === "sem_realizacao") {
+        const amount = row.status === "realizada" ? cents(row.amount) : 0;
+        totals.set(month, (totals.get(month) ?? 0) + amount);
+      }
+      if (addsToBudget(row)) {
+        additions.set(month, (additions.get(month) ?? 0) + cents(row.expected_amount));
+      }
     }
-    const approved = new Map(budgets.map(row => [row.period.slice(0, 7), cents(row.amount)]));
-    const series = months.map(month => ({ month, actual: totals.get(month), budget: approved.get(month) }));
+    const planned = new Map(budgets.map(row => [row.period.slice(0, 7), cents(row.amount)]));
+    const series = months.map(month => ({
+      month, actual: totals.get(month), budget: approvedBudget(planned.get(month) ?? null, additions.get(month) ?? 0)
+    }));
     const reference = series.at(-1);
     const baseline = series.filter(item => item.month < reference.month && item.month < currentMonth && item.actual != null);
     const average = baseline.length ? Math.round(baseline.reduce((sum, item) => sum + item.actual, 0) / baseline.length) : null;
@@ -260,7 +269,8 @@
     try {
       const [expenses, budgets] = await Promise.all([
         readExpenses(query => query.gte("incurred_on", first).lt("incurred_on", after)
-          .in("status", ["realizada", "sem_realizacao"]), "incurred_on", true, "incurred_on,status,amount"),
+          .in("status", [...budgetStatuses, "sem_realizacao"]), "incurred_on", true,
+        "incurred_on,status,amount,expected_amount,entry_type,source_key"),
         client.from(budgetTable).select("period,amount").gte("period", first).lt("period", after)
       ]);
       if (token !== historyRequest || period.value !== end || view !== "history") return;
@@ -320,12 +330,22 @@
     addTotals(total, visible);
   }
 
-  function monthlyBudget() {
-    const approved = budget ? cents(budget.amount) : null;
+  function addsToBudget(row) {
+    return row.entry_type != null && !row.source_key && budgetStatuses.includes(row.status)
+      && cents(row.expected_amount) > 0;
+  }
+
+  function approvedBudget(planned, additions) {
+    return planned === null && additions === 0 ? null : (planned ?? 0) + additions;
+  }
+
+  function monthlyBudget(planned = budget ? cents(budget.amount) : null) {
+    const additions = rows.filter(addsToBudget).reduce((sum, row) => sum + cents(row.expected_amount), 0);
+    const approved = approvedBudget(planned, additions);
     const actual = totalByStatus(rows, "realizada");
     const committed = totalByStatus(rows, "autorizada");
     const balance = approved === null ? null : approved - actual;
-    return { approved, actual, committed, balance };
+    return { planned, additions, approved, actual, committed, balance };
   }
 
   function budgetCards() {
@@ -350,7 +370,7 @@
     progress.value = approved > 0 ? Math.min(100, actual * 100 / approved) : 0;
     const percent = approved > 0 ? percentage.format(actual * 100 / approved) + "% do orçamento consumido." : "";
     const alert = balance < 0 ? " Custo realizado acima do orçamento."
-      + (budget.justification ? "" : " Registre a justificativa.") : "";
+      + (budget?.justification ? "" : " Registre a justificativa.") : "";
     usage.textContent = (percent + alert).trim();
     usage.classList.toggle("budget-alert", balance < 0);
     usage.hidden = !usage.textContent;
@@ -695,6 +715,31 @@
     }
   }
 
+  function renderBudgetEditor(input) {
+    const breakdown = get("budget-breakdown");
+    const detail = get("budget-additions-detail");
+    const items = rows.filter(addsToBudget);
+    detail.hidden = items.length === 0;
+    const body = get("budget-additions-rows");
+    body.replaceChildren();
+    for (const row of items) {
+      const tr = node("tr", null, body);
+      node("td", date(row.incurred_on), tr);
+      node("td", row.description, tr);
+      node("td", statuses[row.status], tr);
+      node("td", money(cents(row.expected_amount)), tr).className = "num";
+    }
+    const renderTotals = () => {
+      const planned = input.value === "" || !input.validity.valid ? null : cents(input.value);
+      const { additions, approved } = monthlyBudget(planned);
+      get("budget-additions-amount").textContent = money(additions);
+      get("budget-approved-amount").textContent = approved === null ? "Sem orçamento" : money(approved);
+    };
+    input.addEventListener("input", renderTotals);
+    renderTotals();
+    breakdown.hidden = false;
+  }
+
   function openEditor(kind, row = null, entryType = "request") {
     if (busy) return;
     const decided = kind === "expense" && row && row.status !== "pendente";
@@ -712,11 +757,12 @@
       ? "Ao corrigir os dados do lançamento, informe o motivo. A solicitação voltará para autorização."
       : "Ao corrigir os dados do lançamento, informe o motivo para registrar a alteração.";
     fieldBox.replaceChildren();
+    get("budget-breakdown").hidden = true;
     get("error").textContent = "";
     setStatus(get("catalog-status"), "");
     get("retry-catalog").hidden = true;
     const fields = {
-      budget: [["amount", "Orçamento mensal (R$)", "number", true]],
+      budget: [["amount", "Orçamento planejado (R$)", "number", true]],
       plan: planFields,
       execution: executionFields,
       cancel: [["revision_reason", "Motivo do cancelamento", "textarea", true]],
@@ -772,6 +818,11 @@
     }
     if (decided && row.decided_at) {
       node("p", "Decisão registrada em " + new Date(row.decided_at).toLocaleString("pt-BR", { timeZone: "America/Fortaleza" }), fieldBox).className = "wide";
+    }
+    if (kind === "budget") {
+      const input = form.elements.namedItem("amount");
+      if (!row) input.value = "0";
+      renderBudgetEditor(input);
     }
     save.disabled = editing.catalogPickers.length > 0;
     editor.showModal();
@@ -834,7 +885,7 @@
       get("error").textContent = "Informe o motivo do cancelamento.";
       return;
     }
-    if (kind === "budget" && totalByStatus(rows, "realizada") > cents(values.amount) && !values.justification) {
+    if (kind === "budget" && monthlyBudget(cents(values.amount)).balance < 0 && !values.justification) {
       get("error").textContent = "Justifique o custo realizado acima do orçamento do mês.";
       return;
     }
@@ -960,7 +1011,12 @@
     if (busy || !monthReady) return;
     const article = reportHeader("Relatório de despesas operacionais", "Competência " + monthLabel(period.value), true);
     node("h2", "Orçamento da competência", article);
-    reportDetails(article, budgetCards());
+    const { planned, additions } = monthlyBudget();
+    reportDetails(article, [
+      ["Orçamento planejado", planned === null ? "Sem valor cadastrado" : money(planned)],
+      ["Acréscimos dos lançamentos", money(additions)],
+      ...budgetCards()
+    ]);
     if (budget?.justification) node("p", "Justificativa do mês · " + budget.justification, article);
     if (budget?.action_plan) node("p", "Plano de ação · " + budget.action_plan + " · " + budget.action_owner
       + " · " + date(budget.action_due) + (budget.action_done ? " · Concluído" : ""), article);

@@ -22,6 +22,9 @@
     .metrics strong{display:block;margin-top:8px;font-size:1.25rem;color:var(--a2m-blue)}
     .budget-progress{height:8px;width:100%;accent-color:var(--a2m-blue)}
     .budget-alert{color:#a52626;font-weight:600;margin-top:10px}
+    #budget-breakdown{margin-top:16px}
+    #budget-breakdown details{margin-bottom:16px}
+    #budget-breakdown .table-scroll{overflow-x:auto;margin-top:8px}
     .view-bar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;margin:16px 0}
     .view-switch{display:flex;flex-wrap:wrap;gap:6px}
     .view-switch [aria-pressed=true]{background:var(--a2m-blue);color:white}
@@ -237,6 +240,21 @@
     <p id="editor-hint" class="filter-summary" hidden></p>
     <form id="editor-form">
       <div id="fields" class="fields a2m-controls"></div>
+      <section id="budget-breakdown" aria-label="Composição do orçamento" hidden>
+        <div class="metrics a2m-metrics" aria-live="polite">
+          <div>Acréscimos dos lançamentos<strong id="budget-additions-amount"></strong></div>
+          <div>Orçamento aprovado<strong id="budget-approved-amount"></strong></div>
+        </div>
+        <details id="budget-additions-detail" hidden>
+          <summary>Ver lançamentos incluídos no orçamento</summary>
+          <div class="table-scroll">
+            <table>
+              <thead><tr><th scope="col">Data</th><th scope="col">Despesa</th><th scope="col">Situação</th><th scope="col" class="num">Previsto</th></tr></thead>
+              <tbody id="budget-additions-rows"></tbody>
+            </table>
+          </div>
+        </details>
+      </section>
       <p class="a2m-feedback" id="catalog-status" role="status" aria-live="polite"></p>
       <button type="button" id="retry-catalog" hidden>Tentar carregar cadastros novamente</button>
       <p class="a2m-feedback" id="save-status" role="status" aria-live="polite"></p>
@@ -252,6 +270,6 @@
   <script src="./assets/supabase-config.js"></script>
   <script src="./assets/feedback.js"></script>
   <script src="./assets/auth.js"></script>
-  <script src="./assets/despesas-operacionais.js?v=2026-12-evolucao-mensal"></script>
+  <script src="./assets/despesas-operacionais.js?v=2026-12-orcamento-planejado"></script>
 </body>
 </html>

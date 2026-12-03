@@ -10,7 +10,11 @@ No recorte, o previsto e o desvio consideram as linhas realizadas ou sem realiza
 
 ## Orçamento da competência
 
-Cadastre o valor aprovado em **Orçamento e plano do mês**. O painel recalcula o consumo, o saldo disponível e o saldo após autorizações a cada lançamento, edição ou mudança de situação. O saldo disponível é o orçamento aprovado menos o custo realizado. O saldo após autorizações também desconta os valores autorizados a realizar. Planejamentos em validação e solicitações pendentes aparecem em indicadores próprios. Os filtros detalham o recorte e os saldos continuam mostrando a competência inteira.
+Cadastre o **Orçamento planejado** em **Orçamento e plano do mês**. O **Orçamento aprovado** soma esse valor aos previstos positivos dos lançamentos da competência. O formulário mostra os acréscimos, o total e os lançamentos que compõem a soma. Despesas diretas, solicitações avulsas e planejamentos semanais entram no cálculo a partir do lançamento. Recusas e cancelamentos retiram o valor previsto da soma. A carga histórica já está representada no orçamento planejado.
+
+O painel recalcula o consumo, o saldo disponível e o saldo após autorizações a cada lançamento, edição ou mudança de situação. O saldo disponível é o orçamento aprovado menos o custo realizado. O saldo após autorizações também desconta os valores autorizados a realizar. Os filtros detalham o recorte e os saldos continuam mostrando a competência inteira.
+
+Publique esta versão junto com `supabase/orcamento-planejado-novembro-2026.sql`. O ajuste pontual separa os R$ 825,00 de lançamentos que já estavam incluídos no orçamento aprovado de novembro/2026 e preserva o total de R$ 24.844,68 na transição.
 
 ## Evolução mensal
 
