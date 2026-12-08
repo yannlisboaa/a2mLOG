@@ -740,6 +740,17 @@
     breakdown.hidden = false;
   }
 
+  async function loadDecisionAuthor(target, detail, userId) {
+    try {
+      const { data, error } = await client.from("profiles").select("full_name").eq("id", userId).maybeSingle();
+      if (error) throw error;
+      target.textContent = detail + " · " + (data?.full_name?.trim() || "Responsável sem nome cadastrado");
+    } catch (error) {
+      console.error("Falha ao consultar o responsável pela decisão", error);
+      target.textContent = detail + " · Responsável indisponível";
+    }
+  }
+
   function openEditor(kind, row = null, entryType = "request") {
     if (busy) return;
     const decided = kind === "expense" && row && row.status !== "pendente";
@@ -816,8 +827,13 @@
       reason.name = "revision_reason";
       reason.maxLength = 1000;
     }
-    if (decided && row.decided_at) {
-      node("p", "Decisão registrada em " + new Date(row.decided_at).toLocaleString("pt-BR", { timeZone: "America/Fortaleza" }), fieldBox).className = "wide";
+    if (row?.decided_at) {
+      const decision = row.status === "recusada" ? "Recusa" : "Autorização";
+      const when = new Date(row.decided_at).toLocaleString("pt-BR", { timeZone: "America/Fortaleza" });
+      const detail = decision + " registrada em " + when;
+      const author = node("p", detail + " · " + (row.decided_by ? "Consultando responsável…" : "Responsável sem registro"), fieldBox);
+      author.className = "wide";
+      if (row.decided_by) loadDecisionAuthor(author, detail, row.decided_by);
     }
     if (kind === "budget") {
       const input = form.elements.namedItem("amount");
