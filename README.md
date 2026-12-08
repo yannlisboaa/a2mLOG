@@ -56,7 +56,7 @@ As mudanças são preparadas e revisadas na cópia local primeiro. A versão pú
 - A versão anterior fornecida pelo usuário foi restaurada como base oficial para as próximas atualizações do módulo TMS.
 - `supabase/tms.sql`: migração para criar tabelas privadas de cargas e pedidos, usando o controle de acesso por perfil já existente. Execute no SQL Editor antes de usar o módulo.
 - A aba `Pedidos` do Excel é importada por um administrador. O painel grava somente identificador e dados operacionais; nome e endereço do cliente não são gravados. Usuários autenticados consultam os dados operacionais; somente administradores publicam ou substituem a base.
-- A publicação mantém a carga mais recente concluída. As bibliotecas SheetJS, Chart.js e MapLibre são carregadas por CDN.
+- O painel reúne os pedidos de todas as cargas concluídas. Quando um pedido da mesma competência, CD e tipo de atendimento aparece em mais de um arquivo, o painel usa o registro da carga mais recente. Arquivos parciais mantêm os pedidos ausentes e as demais competências. Use as datas inicial e final para consultar um período. As bibliotecas SheetJS, Chart.js e MapLibre são carregadas por CDN.
 - SLA considera somente entregas com flag `No Prazo` ou `Em Atraso`. O ranking considera entregas concluídas com flag, ordena por taxa no prazo e desempata por volume. Casos com menos de 10 entregas classificadas são identificados como amostra pequena.
 - A coluna `Nota Informada (Entregador)` do arquivo não é importada: contém textos e números de referência, não uma nota numérica validada para avaliação.
 
