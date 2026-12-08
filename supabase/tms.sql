@@ -151,19 +151,23 @@ grant select, insert, update, delete on public.tms_exceptions to authenticated;
 revoke update on public.tms_exceptions from authenticated;
 grant update (status, assigned_to, note, updated_by, updated_at) on public.tms_exceptions to authenticated;
 
-create or replace function public.keep_latest_tms_import()
-returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  delete from public.tms_imports i
-  where i.status = 'ready' and i.id <> (
-    select newest.id from public.tms_imports newest
-    where newest.status = 'ready'
-    order by newest.created_at desc, newest.id desc limit 1
-  );
-  return new;
-end;
-$$;
 drop trigger if exists keep_latest_tms_import on public.tms_imports;
-create trigger keep_latest_tms_import after update of status on public.tms_imports
-for each row when (old.status is distinct from new.status and new.status = 'ready')
-execute function public.keep_latest_tms_import();
+
+create or replace view public.tms_order_history
+with (security_invoker = true) as
+select distinct on (identity_data.history_key) o.*, identity_data.history_key
+from public.tms_orders o
+join public.tms_imports i on i.id = o.import_id
+cross join lateral (
+  select jsonb_build_array(
+    date_trunc('month', o.delivery_date::timestamp)::date,
+    btrim(o.order_ref),
+    lower(btrim(coalesce(o.cd, ''))),
+    lower(btrim(o.service_type))
+  )::text as history_key
+) identity_data
+where i.status = 'ready'
+order by identity_data.history_key, i.created_at desc, i.id desc, o.created_at desc, o.id desc;
+
+revoke all on public.tms_order_history from public, anon, authenticated;
+grant select on public.tms_order_history to authenticated;
