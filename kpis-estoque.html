@@ -70,7 +70,32 @@
         gap: 8px;
         align-items: center;
         font-size: 10px;
+        width: 100%;
+        padding: 3px 5px;
+        border: 1px solid transparent;
+        border-radius: 6px;
+        background: transparent;
+        font-family: inherit;
+        text-align: left;
+        cursor: pointer;
       }
+      .bar-row:hover,
+      .bar-row[aria-pressed="true"] {
+        background: #edf3ff;
+        border-color: #c6d5e9;
+      }
+      .bar-row[aria-pressed="true"] .bar-label {
+        font-weight: 700;
+        color: var(--a2m-blue);
+      }
+      .bar-row:focus-visible { outline-offset: -2px; }
+      .chart-hint,
+      .product-summary {
+        margin: 0;
+        color: var(--kpi-muted);
+        font-size: 12px;
+      }
+      .product-summary { margin: 0 0 8px; }
       .bar-label {
         overflow: hidden;
         text-overflow: ellipsis;
@@ -215,6 +240,12 @@
             <option value="">Todos</option>
           </select>
         </div>
+        <div class="field">
+          <label for="subgroup">Subgrupo</label>
+          <select id="subgroup">
+            <option value="">Todos</option>
+          </select>
+        </div>
         <button id="reset" class="btn secondary" type="button">Limpar filtros</button>
       </section>
       <section class="cards">
@@ -244,7 +275,8 @@
           <em>Unidades com estoque positivo</em>
         </article>
       </section>
-      <section class="lower-grid">
+      <p class="chart-hint" id="chart-hint">Selecione uma barra para filtrar os produtos. Selecione-a novamente para remover o filtro.</p>
+      <section class="lower-grid" aria-describedby="chart-hint">
         <article class="panel a2m-panel">
           <h2>Valor Armazenado por Fabricante</h2>
           <div class="bars" id="byManufacturer"></div>
@@ -259,12 +291,13 @@
         </article>
         <article class="panel a2m-panel">
           <h2>Valor Armazenado por Subgrupo</h2>
-          <div class="bars" id="bySegment"></div>
+          <div class="bars" id="bySubgroup"></div>
         </article>
       </section>
       <section class="panel table-panel a2m-panel">
         <h2>Produtos em estoque</h2>
-        <div class="table-scroll a2m-table-scroll">
+        <p class="product-summary" id="product-summary" role="status"></p>
+        <div class="table-scroll a2m-table-scroll" id="product-table-scroll">
           <table class="a2m-table">
             <thead>
               <tr>
@@ -310,6 +343,13 @@
           "Marabá",
           "Araguaína",
         ];
+      const FILTER_FIELDS = ["warehouse", "manufacturer", "segment", "turnover", "pull_status", "subgroup"];
+      const CHART_FIELDS = {
+        byManufacturer: "manufacturer",
+        byTurnover: "turnover",
+        byWarehouse: "warehouse",
+        bySubgroup: "subgroup",
+      };
       let DATA = [],
         client = null,
         session = null;
@@ -447,20 +487,14 @@
           );
         return out;
       }
-      function filtered() {
-        const w = $("warehouse").value,
-          m = $("manufacturer").value,
-          s = $("segment").value,
-          t = $("turnover").value,
-          p = $("pull_status").value;
-        return DATA.filter(
-          (x) =>
-            (!m || x.manufacturer === m) &&
-            (!s || x.segment === s) &&
-            (!t || x.turnover === t) &&
-            (!p || x.pull_status === p) &&
-            (!w || (Number(x.warehouse_stock?.[w]) || 0) > 0),
-        );
+      function filtered(filters, ignoredField) {
+        return DATA.filter((row) => FILTER_FIELDS.every((field) => {
+          const value = filters[field];
+          if (!value || field === ignoredField) return true;
+          return field === "warehouse"
+            ? (Number(row.warehouse_stock?.[value]) || 0) > 0
+            : row[field] === value;
+        }));
       }
       function fillSelect(id, values) {
         const el = $(id),
@@ -486,15 +520,25 @@
             })[c],
         );
       }
-      function aggregate(rows, field) {
-        return rows.reduce((a, x) => a + (Number(x[field]) || 0), 0);
+      function chartTotals(rows, field, warehouse) {
+        const totals = new Map();
+        for (const row of rows) {
+          for (const label of field === "warehouse" ? WAREHOUSES : [row[field]]) {
+            if (!label) continue;
+            const localWarehouse = field === "warehouse" ? label : warehouse;
+            const value = localWarehouse ? row.warehouse_value?.[localWarehouse] : row.stored_value;
+            totals.set(label, (totals.get(label) || 0) + (Number(value) || 0));
+          }
+        }
+        return totals;
       }
-      function renderBars(id, map, format) {
-        const el = $(id),
-          entries = Object.entries(map)
-            .filter(([, v]) => v > 0)
-            .sort((a, b) => b[1] - a[1])
-            .slice(0, 12);
+
+      function renderBars(id, totals, selected) {
+        const el = $(id);
+        const ranked = [...totals].filter(([, value]) => value > 0).sort((a, b) => b[1] - a[1]);
+        const entries = ranked.slice(0, 12);
+        const active = ranked.find(([label]) => label === selected);
+        if (active && !entries.includes(active)) entries[entries.length - 1] = active;
         if (!entries.length) {
           el.innerHTML =
             '<div class="empty">Sem valores para os filtros selecionados.</div>';
@@ -504,13 +548,14 @@
         el.innerHTML = entries
           .map(
             ([label, value]) =>
-              `<div class="bar-row"><span class="bar-label" title="${esc(label)}">${esc(label)}</span><span class="bar-track"><span class="bar-fill" style="display:block;width:${Math.max(2, (value / max) * 100)}%"></span></span><span class="bar-value">${format(value)}</span></div>`,
+              `<button type="button" class="bar-row" data-value="${esc(label)}" aria-pressed="${label === selected}" aria-controls="products"><span class="bar-label" title="${esc(label)}">${esc(label)}</span><span class="bar-track" aria-hidden="true"><span class="bar-fill" style="display:block;width:${Math.max(2, (value / max) * 100)}%"></span></span><span class="bar-value">${brl.format(value)}</span></button>`,
           )
           .join("");
       }
       function render() {
-        const rows = filtered(),
-          w = $("warehouse").value;
+        const selection = Object.fromEntries(FILTER_FIELDS.map((field) => [field, $(field).value]));
+        const rows = filtered(selection);
+        const w = selection.warehouse;
         const stock = rows.reduce(
             (a, x) =>
               a +
@@ -581,40 +626,17 @@
                 return `<tr><td>${esc(x.product_id)}</td><td>${esc(x.product)}</td><td>${esc(x.turnover)}</td><td>${esc(x.manufacturer)}</td><td class="num">${numFmt.format(q)}</td><td class="num">${brl.format(v)}</td><td class="num">${numFmt.format(sales)}</td><td><span class="pill ${cls}">${esc(st)}</span></td></tr>`;
               })
               .join("")
-          : '<tr><td colspan="8" class="empty">Carregue uma base KPI Giro no Supabase para visualizar os indicadores.</td></tr>';
-        const byMan = {},
-          byTurn = {},
-          byWh = {},
-          bySubgroup = {};
-        rows.forEach((x) => {
-          byMan[x.manufacturer] =
-            (byMan[x.manufacturer] || 0) +
-            (w
-              ? Number(x.warehouse_value?.[w]) || 0
-              : Number(x.stored_value) || 0);
-          byTurn[x.turnover] =
-            (byTurn[x.turnover] || 0) +
-            (w
-              ? Number(x.warehouse_value?.[w]) || 0
-              : Number(x.stored_value) || 0);
-          bySubgroup[x.subgroup] =
-            (bySubgroup[x.subgroup] || 0) +
-            (w
-              ? Number(x.warehouse_value?.[w]) || 0
-              : Number(x.stored_value) || 0);
-          if (w)
-            byWh[w] = (byWh[w] || 0) + (Number(x.warehouse_value?.[w]) || 0);
-          else
-            WAREHOUSES.forEach(
-              (name) =>
-                (byWh[name] =
-                  (byWh[name] || 0) + (Number(x.warehouse_value?.[name]) || 0)),
-            );
-        });
-        renderBars("byManufacturer", byMan, brl.format.bind(brl));
-        renderBars("byTurnover", byTurn, brl.format.bind(brl));
-        renderBars("byWarehouse", byWh, brl.format.bind(brl));
-        renderBars("bySegment", bySubgroup, brl.format.bind(brl));
+          : `<tr><td colspan="8" class="empty">${DATA.length
+              ? "Nenhum produto corresponde aos filtros."
+              : "Carregue uma base KPI Giro no Supabase para visualizar os indicadores."}</td></tr>`;
+        const productLabel = sorted.length === 1 ? "produto no recorte" : "produtos no recorte";
+        $("product-summary").textContent = `${numFmt.format(sorted.length)} ${productLabel}`;
+        $("product-table-scroll").scrollTop = 0;
+
+        for (const [id, field] of Object.entries(CHART_FIELDS)) {
+          const totals = chartTotals(filtered(selection, field), field, w);
+          renderBars(id, totals, selection[field]);
+        }
       }
       function filters() {
         fillSelect(
@@ -633,6 +655,7 @@
           "pull_status",
           DATA.map((x) => x.pull_status),
         );
+        fillSelect("subgroup", DATA.map((row) => row.subgroup));
         fillSelect("warehouse", WAREHOUSES);
         render();
       }
@@ -730,21 +753,22 @@
         }
         return "Base de KPIs publicada com sucesso.";
       }
-      [
-        "warehouse",
-        "manufacturer",
-        "segment",
-        "turnover",
-        "pull_status",
-      ].forEach((id) => $(id).addEventListener("change", render));
+      FILTER_FIELDS.forEach((field) => $(field).addEventListener("change", render));
+      for (const [id, field] of Object.entries(CHART_FIELDS)) {
+        $(id).addEventListener("click", (event) => {
+          const button = event.target.closest("button[data-value]");
+          if (!button) return;
+          const value = button.dataset.value;
+          const filter = $(field);
+          filter.value = filter.value === value ? "" : value;
+          render();
+          const replacement = [...$(id).querySelectorAll("button[data-value]")]
+            .find((item) => item.dataset.value === value);
+          (replacement || filter).focus({ preventScroll: true });
+        });
+      }
       $("reset").addEventListener("click", () => {
-        [
-          "warehouse",
-          "manufacturer",
-          "segment",
-          "turnover",
-          "pull_status",
-        ].forEach((id) => ($(id).value = ""));
+        FILTER_FIELDS.forEach((field) => ($(field).value = ""));
         render();
       });
       bindUpload(upload, uploadStatus, uploadWorkbook);
